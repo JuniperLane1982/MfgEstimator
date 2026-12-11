@@ -34,6 +34,8 @@ public class Part
     public string? Revision { get; set; }
     public string? Description { get; set; }
     public string? Material { get; set; }
+    /// <summary>Raw stock cost for one part, dollars.</summary>
+    public decimal StockCostEach { get; set; }
     public string? ModelFile { get; set; }
     public string? PrintFile { get; set; }
     public List<Feature> Features { get; set; } = [];
@@ -72,6 +74,7 @@ public class Estimate
     public string? PromptVersion { get; set; }
     public int Version { get; set; } = 1;
     public bool Approved { get; set; }
+    public string? DraftNotes { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public List<Operation> Operations { get; set; } = [];
 }

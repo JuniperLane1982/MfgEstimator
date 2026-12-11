@@ -62,3 +62,7 @@ input, select { font: inherit; padding: 6px 8px; border: 1px solid var(--airfram
 .msg.warn { border-color: var(--warn); color: var(--warn); }
 .tag { display: inline-block; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--airframe-gray); font-size: 12px; }
 .tag.dummy { border-color: var(--warn); color: var(--warn); }
+.main a { color: var(--carbon-gray); font-weight: 600; }
+tfoot td { background: #eceeee; border-top: 2px solid var(--carbon-gray); }
+td select, td input { padding: 4px 6px; }
+td select { width: auto; min-width: 120px; }

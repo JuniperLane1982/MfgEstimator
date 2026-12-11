@@ -25,6 +25,10 @@ builder.Services.AddSingleton<IChatClientFactory, ChatClientFactory>();
 builder.Services.AddScoped<PlanDrafterFactory>();
 builder.Services.AddScoped<IToolLibrarySource, DatabaseToolLibrarySource>();
 builder.Services.AddScoped<ShopDataImporter>();
+builder.Services.AddSingleton<IFileStore, FolderFileStore>();
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
+builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 210 * 1024 * 1024);
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(f => f.MultipartBodyLengthLimit = 210 * 1024 * 1024);
 builder.Services.AddOpenApi();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
     p.WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:5173"])
@@ -44,6 +48,7 @@ app.UseMiddleware<CustomerAccessMiddleware>();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapApi();
+app.MapJobs();
 
 app.Run();
 
