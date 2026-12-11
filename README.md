@@ -46,6 +46,9 @@ and thread callout with a model hole by diameter (threads by tap drill to nomina
 geometry; the print supplies tolerance, GD&T, thread, finish and count. Disagreements, callouts with no model hole
 and model holes with no callout are flagged for review. Nothing is confirmed automatically.
 
+TODO (deferred, to be handed off): set the company name and terms shown on the quote PDF. They are blank today and
+come from `Quote:CompanyName` and `Quote:Terms` in `appsettings.json`.
+
 Not built yet: part chat, feedback loop and calibration from actuals, SyteLine and tool-library connectors, Entra sign-in in the web app.
 
 ## Layout
