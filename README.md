@@ -46,10 +46,16 @@ and thread callout with a model hole by diameter (threads by tap drill to nomina
 geometry; the print supplies tolerance, GD&T, thread, finish and count. Disagreements, callouts with no model hole
 and model holes with no callout are flagged for review. Nothing is confirmed automatically.
 
+Part chat: the job page has an "Ask the AI" panel for each component. The model set for the Chat step under AI
+settings answers from the part's features, the saved routing with per-tool times and costs, the machines and
+rates, and the tool library. It suggests; it never changes the estimate. Conversations are stored per component.
+Estimators only, and controlled (ITAR/CUI) jobs only go to providers approved for them. Adding this table to an
+existing dev database means deleting `mfgestimator.dev.db` once (no migrations yet).
+
 TODO (deferred, to be handed off): set the company name and terms shown on the quote PDF. They are blank today and
 come from `Quote:CompanyName` and `Quote:Terms` in `appsettings.json`.
 
-Not built yet: part chat, feedback loop and calibration from actuals, SyteLine and tool-library connectors, Entra sign-in in the web app.
+Not built yet: feedback loop and calibration from actuals, SyteLine and tool-library connectors, Entra sign-in in the web app.
 
 ## Layout
 

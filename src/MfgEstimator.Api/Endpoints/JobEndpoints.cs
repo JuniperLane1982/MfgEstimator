@@ -317,6 +317,8 @@ public class PricingContext(ShopRates shop, List<Machine> machines, IReadOnlyLis
 {
     public List<Machine> Machines => machines;
     public IReadOnlyList<Tool> Tools => tools;
+    public ShopRates Shop => shop;
+    public IReadOnlyList<CuttingData> CuttingData => cuttingData;
     public QuoteTotal Total(IEnumerable<EstimatePrice> prices) => QuoteTotals.Total(prices, shop);
     public EstimatePrice Price(Estimate e, Part p) => EstimatePricer.Price(e, p, shop, machines, tools, cuttingData);
 

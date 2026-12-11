@@ -19,6 +19,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Estimate> Estimates => Set<Estimate>();
     public DbSet<Operation> Operations => Set<Operation>();
     public DbSet<ToolPass> ToolPasses => Set<ToolPass>();
+    public DbSet<MfgEstimator.Core.Chat.PartChatMessage> PartChatMessages => Set<MfgEstimator.Core.Chat.PartChatMessage>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -29,6 +30,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<AiSetting>().HasIndex(x => x.Step).IsUnique();
         b.Entity<AppSetting>().HasKey(x => x.Key);
         b.Entity<Component>().Property(x => x.Sourcing).HasConversion<string>();
+        b.Entity<MfgEstimator.Core.Chat.PartChatMessage>(e =>
+        {
+            e.Property(x => x.Text).HasMaxLength(int.MaxValue);
+            e.HasIndex(x => x.ComponentId);
+            e.HasOne<Component>().WithMany().HasForeignKey(x => x.ComponentId).OnDelete(DeleteBehavior.Cascade);
+        });
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder c)

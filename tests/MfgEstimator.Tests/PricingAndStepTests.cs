@@ -275,3 +275,88 @@ public class PrintModelMatcherTests
         Assert.Equal("Read from print by AI: confirm", Assert.Single(features).ReviewFlag);
     }
 }
+
+public class PartChatTests
+{
+    private sealed class FakeChat(string reply) : Microsoft.Extensions.AI.IChatClient
+    {
+        public List<Microsoft.Extensions.AI.ChatMessage> Seen = [];
+        public Task<Microsoft.Extensions.AI.ChatResponse> GetResponseAsync(IEnumerable<Microsoft.Extensions.AI.ChatMessage> messages,
+            Microsoft.Extensions.AI.ChatOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            Seen = messages.ToList();
+            return Task.FromResult(new Microsoft.Extensions.AI.ChatResponse(new Microsoft.Extensions.AI.ChatMessage(Microsoft.Extensions.AI.ChatRole.Assistant, reply)));
+        }
+        public IAsyncEnumerable<Microsoft.Extensions.AI.ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<Microsoft.Extensions.AI.ChatMessage> messages,
+            Microsoft.Extensions.AI.ChatOptions? options = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+        public void Dispose() { }
+    }
+
+    private static MfgEstimator.Core.Chat.PartChatInput Input(bool withRouting)
+    {
+        var tools = DummyToolLibrary.Tools; var cutting = DummyToolLibrary.CuttingData;
+        var shop = new ShopRates();
+        var machines = new List<Machine> { new() { Code = "VMC-01", Name = "Mill", MaxSpindleRpm = 12000, OverrideRatePerHour = 95m }, new() { Code = "OLD-01", Active = false } };
+        var part = new Part { PartNumber = "BRKT-7", Material = cutting[0].Material, StockCostEach = 8m,
+            Features = [new Feature { Type = "Thread", DiameterIn = 0.201m, Count = 4, ThreadCallout = "1/4-20 UNC-2B", Source = "Both" }] };
+        var component = new Component { Part = part, QuantityPerAssembly = 2 };
+        var job = new Assembly { Name = "Fixture", Customer = "Acme", Quantity = 5 };
+        Estimate? e = null; EstimatePrice? price = null;
+        if (withRouting)
+        {
+            var c = cutting.First(x => x.Material == part.Material && x.Operation == "Roughing");
+            e = new Estimate { Quantity = 10, Operations = [new Operation { Sequence = 1, MachineCode = "VMC-01", Description = "Op 10", SetupMinutes = 30,
+                ToolPasses = [new ToolPass { Sequence = 1, ToolCode = c.ToolCode, OperationType = "Roughing", FeatureType = c.FeatureType, VolumeIn3 = 2m }] }] };
+            price = EstimatePricer.Price(e, part, shop, machines, tools, cutting);
+        }
+        return new(job, component, e, price, shop, machines, tools, cutting);
+    }
+
+    [Fact]
+    public void Context_carries_the_part_routing_rates_and_only_this_materials_cutting_data()
+    {
+        var input = Input(withRouting: true);
+        using var doc = System.Text.Json.JsonDocument.Parse(MfgEstimator.Core.Chat.PartChat.BuildContext(input));
+        var root = doc.RootElement;
+        Assert.Equal(10, root.GetProperty("component").GetProperty("orderQuantity").GetInt32());
+        Assert.Equal("1/4-20 UNC-2B", root.GetProperty("features")[0].GetProperty("threadCallout").GetString());
+        var op = root.GetProperty("routing").GetProperty("operations")[0];
+        Assert.Equal(95m, op.GetProperty("machineRatePerHour").GetDecimal());
+        Assert.True(op.GetProperty("toolPasses")[0].GetProperty("minutesPerPart").GetDecimal() > 0);
+        Assert.Equal(input.Price!.Price, root.GetProperty("routing").GetProperty("totals").GetProperty("price").GetDecimal());
+        Assert.Equal("VMC-01", Assert.Single(root.GetProperty("machines").EnumerateArray()).GetProperty("code").GetString());   // inactive machine left out
+        Assert.True(root.GetProperty("cuttingDataForThisMaterial").GetArrayLength() > 0);
+        Assert.All(input.CuttingData.Where(c => c.Material != input.Component.Part.Material).Select(c => c.Material).Distinct(),
+            m => Assert.DoesNotContain(m, root.GetRawText()));
+    }
+
+    [Fact]
+    public void Context_says_when_there_is_no_routing()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(MfgEstimator.Core.Chat.PartChat.BuildContext(Input(withRouting: false)));
+        Assert.False(doc.RootElement.TryGetProperty("routing", out _));
+        Assert.StartsWith("No routing", doc.RootElement.GetProperty("routingStatus").GetString());
+    }
+
+    [Fact]
+    public async Task Ask_sends_rules_context_recent_history_then_the_question()
+    {
+        var fake = new FakeChat("  Use the 1/2 in end mill.  ");
+        var history = Enumerable.Range(1, 30).Select(n => new MfgEstimator.Core.Chat.PartChatMessage
+            { Id = n, Role = n % 2 == 1 ? "user" : "assistant", Text = $"turn {n}" }).ToList();
+        var answer = await new MfgEstimator.Core.Chat.PartChat(fake).AskAsync(Input(true), history, "Which tool for the pocket?");
+
+        Assert.Equal("Use the 1/2 in end mill.", answer);
+        Assert.Equal(Microsoft.Extensions.AI.ChatRole.System, fake.Seen[0].Role);
+        Assert.StartsWith("PART CONTEXT", fake.Seen[1].Text);
+        Assert.Equal(3 + MfgEstimator.Core.Chat.PartChat.HistoryTurns + 1, fake.Seen.Count);
+        Assert.Equal("turn 11", fake.Seen[3].Text);
+        Assert.Equal(Microsoft.Extensions.AI.ChatRole.Assistant, fake.Seen[^2].Role);
+        Assert.Equal("Which tool for the pocket?", fake.Seen[^1].Text);
+    }
+
+    [Fact]
+    public async Task Empty_answer_is_an_error() =>
+        await Assert.ThrowsAsync<FormatException>(() => new MfgEstimator.Core.Chat.PartChat(new FakeChat(" ")).AskAsync(Input(false), [], "Hi"));
+}

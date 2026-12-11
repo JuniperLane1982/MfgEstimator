@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { PartChat } from './PartChat'
 import { api, money, type CuttingRow, type Estimate, type EstimatePrice, type Feature, type JobComponent, type JobDetail, type MachineRow, type Operation, type Tool, type ToolPass } from '../api'
 
 const featureTypes = ['Hole', 'Bore', 'Thread', 'Pocket floor', 'Pocket wall', 'Slot', 'Face', 'Outside profile', 'Chamfer', '3D surface']
@@ -246,6 +247,7 @@ function ComponentPanel({ component, estimate, price, machines, tools, materials
           <p className="lead" style={{ marginTop: 12 }}>The times shown reflect the last saved routing. Save to reprice after edits.</p>
         </div>}
       </>}
+      {canEdit && <PartChat componentId={component.id} partNumber={part.partNumber} />}
     </>
   )
 }

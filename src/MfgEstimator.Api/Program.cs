@@ -53,6 +53,7 @@ app.UseMiddleware<CustomerAccessMiddleware>();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapApi();
 app.MapJobs();
+app.MapPartChat();
 
 app.Run();
 
