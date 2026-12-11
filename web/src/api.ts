@@ -75,3 +75,46 @@ export interface ImportResult {
 }
 
 export const money = (v?: number | null) => (v == null ? '' : `$${v.toFixed(2)}`)
+
+export interface Feature {
+  id?: number; type: string; diameterIn?: number | null; depthIn?: number | null; volumeIn3?: number | null; areaIn2?: number | null
+  count: number; tolerance?: string | null; gdtCallout?: string | null; threadCallout?: string | null; finish?: string | null
+  source: string; confirmed: boolean; reviewFlag?: string | null
+}
+export interface Part {
+  id: number; partNumber: string; revision?: string | null; description?: string | null; material?: string | null
+  stockCostEach: number; modelFile?: string | null; printFile?: string | null; features: Feature[]
+}
+export interface JobComponent {
+  id: number; partId: number; part: Part; quantityPerAssembly: number; sourcing: 'Make' | 'Buy' | 'CustomerSupplied'
+  includedInQuote: boolean; exclusionReason?: string | null
+}
+export interface ToolPass {
+  toolCode: string; operationType: string; featureType: string; strategy?: string | null
+  volumeIn3?: number | null; areaIn2?: number | null; holeDepthIn?: number | null; holeCount: number; calibrationFactor: number
+}
+export interface Operation { setupNumber: number; machineCode: string; description: string; setupMinutes: number; toolPasses: ToolPass[] }
+export interface Estimate {
+  id: number; quantity: number; draftedBy: string; model?: string | null; version: number; approved: boolean
+  draftNotes?: string | null; operations: Operation[]
+}
+export interface PricedToolPass {
+  sequence: number; toolCode: string; toolDescription?: string | null; operationType: string; featureType: string
+  cutMinutes: number; nonCutMinutes: number; calibrationFactor: number; minutes: number
+  rpm?: number | null; feedIpm?: number | null; speedCapped: boolean; warning?: string | null
+}
+export interface PricedOperation {
+  sequence: number; machineCode: string; description: string; ratePerHour: number; setupRatePerHour: number
+  setupMinutes: number; setupCost: number; runMinutesPerPart: number; runCostPerPart: number; toolPasses: PricedToolPass[]
+}
+export interface EstimatePrice {
+  quantity: number; operations: PricedOperation[]; runMinutesPerPart: number; setupMinutes: number; totalHours: number
+  runCostPerPart: number; setupCost: number; stockCostEach: number; totalCost: number; markupFraction: number
+  price: number; unitPrice: number; minimumChargeApplied: boolean; complete: boolean; warnings: string[]
+}
+export interface JobSummary { id: number; name: string; customer?: string | null; quantity: number; controlledData: boolean; createdAtUtc: string; components: number }
+export interface JobDetail {
+  job: Omit<JobSummary, 'components'>
+  components: { component: JobComponent; estimate: Estimate | null; price: EstimatePrice | null }[]
+  quote: { includedComponents: number; excludedComponents: number; unpriced: number; totalPrice: number; totalHours: number }
+}

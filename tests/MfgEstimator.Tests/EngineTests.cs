@@ -132,6 +132,8 @@ public class ToolPassTimeTests
     public void Pass_without_geometry_is_rejected()
     {
         Assert.Throws<InvalidOperationException>(() => ToolPassTimeCalculator.Calculate(
+            new ToolPass { OperationType = "Tapping", HoleCount = 4 }, Tool("T-TP-25020"), Data("T-TP-25020", "Tapping", "Thread"), null));
+        Assert.Throws<InvalidOperationException>(() => ToolPassTimeCalculator.Calculate(
             new ToolPass { OperationType = "Roughing" }, Tool("T-EM-500-3"), Data("T-EM-500-3", "Roughing", "Any"), null));
     }
 }

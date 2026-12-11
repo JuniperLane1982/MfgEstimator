@@ -51,7 +51,9 @@ public static class ToolPassTimeCalculator
         decimal cut;
         if (CuttingData.IsHoleOperation(data.Operation))
         {
-            decimal depth = (pass.HoleDepthIn ?? 0m) + HoleApproachIn;
+            if (pass.HoleDepthIn is not > 0)
+                throw new InvalidOperationException($"Tool pass for {tool.Code} needs a hole depth.");
+            decimal depth = pass.HoleDepthIn.Value + HoleApproachIn;
             decimal perHole = depth / p.FeedIpm;
             if (data.Operation == "Tapping") perHole *= 2m; // feed in, reverse out
             cut = perHole * Math.Max(pass.HoleCount, 1);

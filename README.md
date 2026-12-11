@@ -17,8 +17,26 @@ computed in C#, never by the model.
 - **Roles** from Active Directory (Entra ID) groups, and a customer-access switch.
 - Data model for assemblies, components, parts, features, estimates, operations and tool passes.
 
-Not built yet: file upload and feature extraction, plan drafting flow, pricing and quote outputs,
-part chat, feedback loop, SyteLine and tool-library connectors, Entra sign-in in the web app.
+- **Jobs**: upload a STEP model, a print (PDF, PNG, JPG), or both. A STEP assembly is split into components
+  with instance counts; each component is quoted on its own and can be excluded from the quote with a reason.
+- **Features**: edited by hand, or read from the print by the vision model chosen in AI settings
+  (always marked unconfirmed until a person checks them).
+- **Routing**: drafted by the plan drafter chosen in AI settings, or started empty with "Human only",
+  then edited as operations and tool passes.
+- **Pricing** (`EstimatePricer`): per-tool minutes, per-operation run and setup cost, stock cost, markup and
+  the minimum order charge. Missing machines, tools or cutting data are reported, never guessed, and an
+  estimate with warnings cannot be approved.
+
+Limits to know about:
+
+- The STEP reader has no CAD kernel. It reads the assembly tree and, for single-part files, the diameters of
+  cylindrical faces (as unconfirmed hole candidates). It does not recognize pockets, depths or volumes, so
+  roughing volumes and finishing areas are typed in. A feature recognition engine replaces it later.
+- The Bedrock plan drafter and print reader are wired in but have not been run against a real model yet.
+- Uploaded files are kept in a folder (`FileStore:RootPath`); S3 is a later `IFileStore` implementation.
+
+Not built yet: quote PDF and Excel output, part chat, feedback loop and calibration from actuals, matching print
+callouts to model features, SyteLine and tool-library connectors, Entra sign-in in the web app.
 
 ## Layout
 
