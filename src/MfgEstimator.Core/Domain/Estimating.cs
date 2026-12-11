@@ -76,6 +76,11 @@ public class Estimate
     public bool Approved { get; set; }
     public string? DraftNotes { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    /// <summary>Set when shop-floor actuals are recorded. The routing is locked from then on.</summary>
+    public DateTime? ActualsRecordedAtUtc { get; set; }
+    public string? ActualsRecordedBy { get; set; }
+    public int? ActualQuantity { get; set; }
+    public string? ActualsNote { get; set; }
     public List<Operation> Operations { get; set; } = [];
 }
 
@@ -88,6 +93,7 @@ public class Operation
     public string MachineCode { get; set; } = "";
     public string Description { get; set; } = "";
     public decimal SetupMinutes { get; set; }
+    public decimal? ActualSetupMinutes { get; set; }
     public List<ToolPass> ToolPasses { get; set; } = [];
 }
 
@@ -110,5 +116,6 @@ public class ToolPass
     public decimal EstimatedNonCutMinutes { get; set; }
     public decimal CalibrationFactor { get; set; } = 1m;
     public decimal? CamMinutes { get; set; }
+    /// <summary>Measured minutes per part for this tool, entered after the job ran.</summary>
     public decimal? ActualMinutes { get; set; }
 }

@@ -360,3 +360,43 @@ public class PartChatTests
     public async Task Empty_answer_is_an_error() =>
         await Assert.ThrowsAsync<FormatException>(() => new MfgEstimator.Core.Chat.PartChat(new FakeChat(" ")).AskAsync(Input(false), [], "Hi"));
 }
+
+public class CalibrationTests
+{
+    private static MfgEstimator.Core.Learning.Observation Obs(string tool, string op, decimal est, decimal act, string material = "Al", string feature = "Any") =>
+        new(tool, material, op, feature, est, act);
+
+    [Fact]
+    public void Factor_is_the_median_ratio_of_the_most_specific_group_with_enough_samples()
+    {
+        var model = MfgEstimator.Core.Learning.CalibrationModel.Learn(
+        [
+            Obs("EM-500", "Roughing", 10m, 12m), Obs("EM-500", "Roughing", 10m, 13m), Obs("EM-500", "Roughing", 10m, 30m),   // one bad run
+            Obs("EM-250", "Roughing", 4m, 4m),
+            Obs("DR-201", "Drilling", 1m, 0.9m), Obs("DR-201", "Drilling", 1m, 0.8m),
+        ]);
+        Assert.Equal(1.3m, model.FactorFor("EM-500", "Al", "Roughing", "Any"));                       // median, not the 1.83 mean
+        var fallback = model.Find("EM-250", "Al", "Roughing", "Pocket floor")!;                        // only 1 sample for this tool
+        Assert.Equal((MfgEstimator.Core.Learning.CalibrationModel.MaterialOperation, 4, 1.25m), (fallback.Scope, fallback.Samples, fallback.Factor));
+        Assert.Equal(1m, model.FactorFor("DR-201", "Al", "Drilling", "Any"));                          // 2 samples: not enough yet
+        Assert.Equal(1.25m, model.FactorFor("EM-999", "Steel", "Roughing", "Any"));                    // falls back to the operation
+        Assert.Equal(1m, model.FactorFor("EM-500", "Al", "Finishing", "Any"));                         // nothing known
+    }
+
+    [Fact]
+    public void Wild_ratios_are_capped_and_bad_rows_ignored()
+    {
+        var model = MfgEstimator.Core.Learning.CalibrationModel.Learn(
+            [Obs("T", "Reaming", 1m, 9m), Obs("T", "Reaming", 1m, 9m), Obs("T", "Reaming", 1m, 9m), Obs("T", "Reaming", 0m, 5m), Obs("T", "Reaming", 1m, 0m)]);
+        var f = model.Find("T", "Al", "Reaming", "Any")!;
+        Assert.Equal((MfgEstimator.Core.Learning.CalibrationModel.MaxFactor, 3), (f.Factor, f.Samples));
+    }
+
+    [Fact]
+    public void Accuracy_reports_error_and_bias()
+    {
+        var s = MfgEstimator.Core.Learning.Accuracy.Summarize([(8m, 10m), (12m, 10m), (0m, 5m)]);
+        Assert.Equal(new MfgEstimator.Core.Learning.AccuracySummary(2, 20m, 20m, 20m, 0m), s);
+        Assert.Null(MfgEstimator.Core.Learning.Accuracy.Summarize([]).MeanAbsoluteErrorPercent);
+    }
+}

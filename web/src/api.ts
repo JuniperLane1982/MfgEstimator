@@ -109,11 +109,13 @@ export interface JobComponent {
 export interface ToolPass {
   toolCode: string; operationType: string; featureType: string; strategy?: string | null
   volumeIn3?: number | null; areaIn2?: number | null; holeDepthIn?: number | null; holeCount: number; calibrationFactor: number
+  id?: number; actualMinutes?: number | null
 }
-export interface Operation { setupNumber: number; machineCode: string; description: string; setupMinutes: number; toolPasses: ToolPass[] }
+export interface Operation { id?: number; setupNumber: number; machineCode: string; description: string; setupMinutes: number; actualSetupMinutes?: number | null; toolPasses: ToolPass[] }
 export interface Estimate {
   id: number; quantity: number; draftedBy: string; model?: string | null; version: number; approved: boolean
   draftNotes?: string | null; operations: Operation[]
+  actualsRecordedAtUtc?: string | null; actualsRecordedBy?: string | null; actualQuantity?: number | null; actualsNote?: string | null
 }
 export interface PricedToolPass {
   sequence: number; toolCode: string; toolDescription?: string | null; operationType: string; featureType: string
