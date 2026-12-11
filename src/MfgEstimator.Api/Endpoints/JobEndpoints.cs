@@ -145,10 +145,11 @@ public static class JobEndpoints
                 var result = await new LlmPrintReader(client).ReadAsync(bytes, PrintTypes[Path.GetExtension(part.PrintFile)]);
                 part.Material ??= result.Material;
                 part.Revision ??= result.Revision;
-                var added = result.Callouts.Select(LlmPrintReader.ToFeature).ToList();
-                part.Features.AddRange(added);
+                var before = part.Features.ToList();
+                var match = PrintModelMatcher.Merge(part.Features, result.Callouts);
+                db.RemoveRange(before.Except(part.Features));
                 await db.SaveChangesAsync();
-                return Results.Ok(new { added = added.Count, result.Notes });
+                return Results.Ok(new { match.Added, match.Matched, match.Conflicts, match.PrintOnly, match.ModelOnly, result.Notes });
             }
             catch (Exception ex) when (ex is not DbUpdateException)
             {

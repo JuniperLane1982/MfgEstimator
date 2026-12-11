@@ -194,3 +194,84 @@ public class LlmPlanDrafterTests
         Assert.Equal(4, pass.HoleCount);
     }
 }
+
+public class PrintModelMatcherTests
+{
+    private static Feature ModelHole(decimal dia, int count = 1, decimal? depth = null) =>
+        new() { Type = "Hole", DiameterIn = dia, Count = count, DepthIn = depth, Source = "Model", ReviewFlag = "from model" };
+    private static MfgEstimator.Core.Planning.PrintCallout Callout(string type, decimal? dia = null, int count = 1, decimal? depth = null,
+        string? tol = null, string? thread = null, string? gdt = null) => new(type, dia, depth, count, tol, gdt, thread, null);
+
+    [Theory]
+    [InlineData("1/4-20 UNC-2B", 0.25, 0.05)]
+    [InlineData("#10-32 UNF", 0.19, 0.03125)]
+    [InlineData("10-32", 0.19, 0.03125)]
+    [InlineData(".250-28 UNF", 0.25, 0.0357)]
+    [InlineData("1-8 UNC", 1.0, 0.125)]
+    [InlineData("1 1/4-7", 1.25, 0.1429)]
+    [InlineData("M6x1.0 6H", 0.2362, 0.0394)]
+    [InlineData("M8", 0.315, 0.0492)]
+    public void Thread_callouts_parse(string callout, double major, double pitch)
+    {
+        var t = MfgEstimator.Core.Planning.PrintModelMatcher.ParseThread(callout)!;
+        Assert.Equal(major, (double)t.MajorIn, 3);
+        Assert.Equal(pitch, (double)t.PitchIn, 3);
+    }
+
+    [Fact]
+    public void Unreadable_thread_callout_is_not_a_thread_size() =>
+        Assert.Null(MfgEstimator.Core.Planning.PrintModelMatcher.ParseThread("SEE NOTE 3"));
+
+    [Fact]
+    public void Print_fills_in_model_holes_and_flags_what_does_not_pair_up()
+    {
+        var features = new List<Feature>
+        {
+            ModelHole(0.201m, 4),             // tap drill for 1/4-20
+            ModelHole(0.5005m, 1, 0.75m),     // reamed bore
+            ModelHole(0.375m, 2),             // not on the print
+            new() { Type = "Hole", DiameterIn = 0.3m, Source = "Print", Confirmed = false },   // left over from an earlier read
+        };
+        var summary = MfgEstimator.Core.Planning.PrintModelMatcher.Merge(features,
+        [
+            Callout("Bore", 0.5m, tol: "+0.001/-0.000", gdt: "position 0.002 A B"),
+            Callout("Thread", count: 4, depth: 0.5m, thread: "1/4-20 UNC-2B"),
+            Callout("Hole", 0.125m, count: 2),
+            Callout("Face", tol: "flatness 0.002"),
+        ]);
+
+        Assert.Equal(new MfgEstimator.Core.Planning.MatchSummary(2, 0, 1, 1, 2), summary);
+        Assert.Equal(5, features.Count);
+        var tapped = features[0];
+        Assert.Equal(("Thread", "1/4-20 UNC-2B", "Both", 0.201m, 0.5m), (tapped.Type, tapped.ThreadCallout, tapped.Source, tapped.DiameterIn, tapped.DepthIn));
+        var bore = features[1];
+        Assert.Equal(("Bore", "+0.001/-0.000", "position 0.002 A B", 0.5005m), (bore.Type, bore.Tolerance, bore.GdtCallout, bore.DiameterIn));
+        Assert.StartsWith("Matched", bore.ReviewFlag);
+        Assert.Equal(MfgEstimator.Core.Planning.PrintModelMatcher.ModelOnlyFlag, features[2].ReviewFlag);
+        Assert.Equal(MfgEstimator.Core.Planning.PrintModelMatcher.PrintOnlyFlag, features.Single(f => f.DiameterIn == 0.125m).ReviewFlag);
+        Assert.Equal("Print", features.Single(f => f.Type == "Face").Source);
+    }
+
+    [Fact]
+    public void Disagreements_are_flagged_not_resolved_silently()
+    {
+        var features = new List<Feature> { ModelHole(0.253m, 2, 1.0m) };
+        var summary = MfgEstimator.Core.Planning.PrintModelMatcher.Merge(features, [Callout("Hole", 0.25m, count: 4, depth: 0.5m)]);
+        Assert.Equal(1, summary.Conflicts);
+        var f = Assert.Single(features);
+        Assert.Equal((0.253m, 1.0m, 4), (f.DiameterIn, f.DepthIn, f.Count));   // geometry stays with the model, count from the print
+        Assert.Contains("diameter is 0.25 on the print and 0.253 in the model", f.ReviewFlag);
+        Assert.Contains("depth is 0.50 on the print", f.ReviewFlag!.Replace("0.5 ", "0.50 "));
+        Assert.Contains("calls out 4", f.ReviewFlag);
+    }
+
+    [Fact]
+    public void Print_only_part_keeps_the_plain_print_flag_and_rereading_does_not_duplicate()
+    {
+        var features = new List<Feature>();
+        var callouts = new[] { Callout("Hole", 0.25m, count: 2) };
+        MfgEstimator.Core.Planning.PrintModelMatcher.Merge(features, callouts);
+        MfgEstimator.Core.Planning.PrintModelMatcher.Merge(features, callouts);
+        Assert.Equal("Read from print by AI: confirm", Assert.Single(features).ReviewFlag);
+    }
+}

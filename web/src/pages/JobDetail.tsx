@@ -7,6 +7,17 @@ const passFeatureTypes = ['Any', ...featureTypes]
 const operationTypes = ['Roughing', 'Semi-finishing', 'Finishing', 'Drilling', 'Spot drilling', 'Reaming', 'Tapping', 'Thread milling', 'Chamfering']
 const holeOps = ['Drilling', 'Spot drilling', 'Reaming', 'Tapping']
 const num = (v: string) => (v === '' ? null : Number(v))
+type PrintMatch = { added: number; matched: number; conflicts: number; printOnly: number; modelOnly: number }
+
+function printSummary(m: PrintMatch) {
+  const parts = [`${m.matched} print callout${m.matched === 1 ? '' : 's'} matched to model features`]
+  if (m.conflicts) parts.push(`${m.conflicts} where the print and model disagree`)
+  if (m.printOnly) parts.push(`${m.printOnly} on the print but not found in the model`)
+  if (m.modelOnly) parts.push(`${m.modelOnly} in the model with no print callout`)
+  if (m.added - m.printOnly > 0) parts.push(`${m.added - m.printOnly} other print feature${m.added - m.printOnly === 1 ? '' : 's'} added`)
+  return `Print read: ${parts.join(', ')}. Check each row marked Review, then confirm it.`
+}
+
 type Msg = { kind: 'ok' | 'error' | 'warn'; text: string } | null
 
 export default function JobDetailPage({ canEdit }: { canEdit: boolean }) {
@@ -32,8 +43,8 @@ export default function JobDetailPage({ canEdit }: { canEdit: boolean }) {
     api.get<CuttingRow[]>('/cutting-data').then(r => setMaterials([...new Set(r.map(x => x.data.material))].sort())).catch(() => {})
   }, [load])
 
-  async function run(action: () => Promise<unknown>, done: string) {
-    try { await action(); setMsg({ kind: 'ok', text: done }); await load() }
+  async function run<T>(action: () => Promise<T>, done: string | ((result: T) => string)) {
+    try { const result = await action(); setMsg({ kind: 'ok', text: typeof done === 'string' ? done : done(result) }); await load() }
     catch (e) { setMsg({ kind: 'error', text: (e as Error).message }) }
   }
 
@@ -96,7 +107,7 @@ export default function JobDetailPage({ canEdit }: { canEdit: boolean }) {
 
 function ComponentPanel({ component, estimate, price, machines, tools, materials, canEdit, run }: {
   component: JobComponent; estimate: Estimate | null; price: EstimatePrice | null; machines: MachineRow[]; tools: Tool[]; materials: string[]
-  canEdit: boolean; run: (action: () => Promise<unknown>, done: string) => Promise<void>
+  canEdit: boolean; run: <T>(action: () => Promise<T>, done: string | ((result: T) => string)) => Promise<void>
 }) {
   const [part, setPart] = useState(component.part)
   const [features, setFeatures] = useState<Feature[]>(component.part.features)
@@ -128,7 +139,7 @@ function ComponentPanel({ component, estimate, price, machines, tools, materials
         <p className="lead" style={{ marginTop: 12 }}>Files: {part.modelFile ? 'solid model' : 'no solid model'}, {part.printFile ? 'print' : 'no print'}</p>
         {canEdit && <div className="row">
           <button className="primary" onClick={() => run(() => api.put(`/parts/${part.id}`, part), 'Part details saved.')}>Save part details</button>
-          {part.printFile && <button onClick={() => run(() => api.post(`/parts/${part.id}/read-print`, {}), 'Print read. Check the new unconfirmed features.')}>Read print with AI</button>}
+          {part.printFile && <button onClick={() => run(() => api.post<PrintMatch>(`/parts/${part.id}/read-print`, {}), printSummary)}>Read print with AI</button>}
         </div>}
       </div>
 
@@ -146,7 +157,7 @@ function ComponentPanel({ component, estimate, price, machines, tools, materials
               <td><input aria-label="Tolerance" style={{ width: 130 }} value={f.tolerance ?? ''} onChange={e => setFeature(i, { tolerance: e.target.value })} /></td>
               <td><input aria-label="GD&T callout" style={{ width: 130 }} value={f.gdtCallout ?? ''} onChange={e => setFeature(i, { gdtCallout: e.target.value })} /></td>
               <td><input aria-label="Thread callout" style={{ width: 130 }} value={f.threadCallout ?? ''} onChange={e => setFeature(i, { threadCallout: e.target.value })} /></td>
-              <td>{f.source}{f.reviewFlag && <> <span className="tag dummy">Review</span></>}</td>
+              <td>{f.source}{f.reviewFlag && <> <span className="tag dummy">Review</span><div className="flag">{f.reviewFlag}</div></>}</td>
               <td><input type="checkbox" aria-label="Confirmed" checked={f.confirmed} onChange={e => setFeature(i, { confirmed: e.target.checked, reviewFlag: e.target.checked ? null : f.reviewFlag })} /></td>
               <td><button onClick={() => setFeatures(fs => fs.filter((_, j) => j !== i))}>Remove</button></td>
             </tr>
