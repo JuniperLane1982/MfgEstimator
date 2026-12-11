@@ -61,6 +61,7 @@ public static class JobEndpoints
 
             // Quote totals: only components that are made here and still included.
             var quoted = components.Where(c => c.component.IncludedInQuote && c.component.Sourcing == Sourcing.Make).ToList();
+            var totals = ctx.Total(quoted.Where(c => c.price is { Complete: true }).Select(c => c.price!));
             return Results.Ok(new
             {
                 job = new { job.Id, job.Name, job.Customer, job.Quantity, job.ControlledData, job.CreatedAtUtc },
@@ -71,10 +72,23 @@ public static class JobEndpoints
                     excludedComponents = components.Count - quoted.Count,
                     unpriced = quoted.Count(c => c.price is not { Complete: true }),
                     // Totals count only fully priced components; 'unpriced' says how many are missing.
-                    totalPrice = quoted.Where(c => c.price is { Complete: true }).Sum(c => c.price!.Price),
+                    subtotal = totals.Subtotal,
+                    minimumAdjustment = totals.MinimumAdjustment,
+                    totalPrice = totals.Total,
                     totalHours = quoted.Where(c => c.price is { Complete: true }).Sum(c => c.price!.TotalHours),
                 },
             });
+        });
+
+        // Quote files. The format is "pdf" (customer-facing) or "xlsx" (internal breakdown).
+        edit.MapGet("/jobs/{id:int}/quote/{format}", async (int id, string format, Quotes.QuoteBuilder builder, IEnumerable<Quotes.IQuoteExporter> exporters) =>
+        {
+            var exporter = exporters.FirstOrDefault(e => e.Format.Equals(format, StringComparison.OrdinalIgnoreCase));
+            if (exporter is null) return Results.BadRequest(new { error = $"Quote format '{format}' is not supported." });
+            var (quote, error, notFound) = await builder.BuildAsync(id);
+            if (notFound) return Results.NotFound();
+            if (quote is null) return Results.BadRequest(new { error });
+            return Results.File(exporter.Export(quote), exporter.ContentType, $"{quote.Number}{exporter.FileExtension}");
         });
 
         edit.MapPut("/components/{id:int}", async (int id, ComponentUpdate input, AppDbContext db) =>
@@ -302,6 +316,7 @@ public class PricingContext(ShopRates shop, List<Machine> machines, IReadOnlyLis
 {
     public List<Machine> Machines => machines;
     public IReadOnlyList<Tool> Tools => tools;
+    public QuoteTotal Total(IEnumerable<EstimatePrice> prices) => QuoteTotals.Total(prices, shop);
     public EstimatePrice Price(Estimate e, Part p) => EstimatePricer.Price(e, p, shop, machines, tools, cuttingData);
 
     public static async Task<PricingContext> LoadAsync(AppDbContext db, IToolLibrarySource toolSource) => new(

@@ -28,9 +28,22 @@ public record EstimatePrice(
     decimal MarkupFraction,
     decimal Price,
     decimal UnitPrice,
-    bool MinimumChargeApplied,
     bool Complete,
     List<string> Warnings);
+
+public record QuoteTotal(decimal Subtotal, decimal MinimumAdjustment, decimal Total);
+
+/// <summary>The minimum order charge applies once to the whole quote, not to each component.</summary>
+public static class QuoteTotals
+{
+    public static QuoteTotal Total(IEnumerable<EstimatePrice> quotedPrices, ShopRates shop)
+    {
+        var prices = quotedPrices.ToList();
+        decimal subtotal = prices.Sum(p => p.Price);
+        decimal adjustment = prices.Count > 0 && subtotal < shop.MinimumOrderCharge ? shop.MinimumOrderCharge - subtotal : 0m;
+        return new QuoteTotal(subtotal, adjustment, subtotal + adjustment);
+    }
+}
 
 /// <summary>
 /// Turns a routing into time and money. Every number comes from shop rates, machine rates and
@@ -86,13 +99,11 @@ public static class EstimatePricer
         decimal setupCost = ops.Sum(o => o.SetupCost);
         decimal total = Round(runCostEach * qty + setupCost + part.StockCostEach * qty);
         decimal price = Round(total * (1 + shop.DefaultMarkupFraction));
-        bool minimum = ops.Count > 0 && price < shop.MinimumOrderCharge;
-        if (minimum) price = shop.MinimumOrderCharge;
 
         return new EstimatePrice(
             qty, ops, Round(runMin), Round(setupMin), Round((runMin * qty + setupMin) / 60m),
             Round(runCostEach), Round(setupCost), part.StockCostEach, total,
-            shop.DefaultMarkupFraction, price, Round(price / qty), minimum,
+            shop.DefaultMarkupFraction, price, Round(price / qty),
             Complete: warnings.Count == 0, warnings);
     }
 

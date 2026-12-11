@@ -77,10 +77,16 @@ export default function JobDetailPage({ canEdit }: { canEdit: boolean }) {
           ))}
         </tbody>
         <tfoot><tr>
-          <td colSpan={7}><strong>Quote total</strong> ({data.quote.includedComponents} included, {data.quote.excludedComponents} excluded{data.quote.unpriced > 0 ? `, ${data.quote.unpriced} not fully priced` : ''}; {data.quote.totalHours.toFixed(2)} machine hours)</td>
+          <td colSpan={7}><strong>Quote total</strong> ({data.quote.includedComponents} included, {data.quote.excludedComponents} excluded{data.quote.unpriced > 0 ? `, ${data.quote.unpriced} not fully priced` : ''}; {data.quote.totalHours.toFixed(2)} machine hours{data.quote.minimumAdjustment > 0 ? `; includes ${money(data.quote.minimumAdjustment)} to reach the minimum order charge` : ''})</td>
           <td className="num"><strong>{money(data.quote.totalPrice)}</strong></td><td></td>
         </tr></tfoot>
       </table>
+
+      {canEdit && <div className="row" style={{ marginTop: 12 }}>
+        <button className="primary" onClick={() => api.download(`/jobs/${id}/quote/pdf`, 'quote.pdf').then(() => setMsg({ kind: 'ok', text: 'Quote PDF downloaded.' })).catch(e => setMsg({ kind: 'error', text: e.message }))}>Download quote PDF</button>
+        <button onClick={() => api.download(`/jobs/${id}/quote/xlsx`, 'quote.xlsx').then(() => setMsg({ kind: 'ok', text: 'Quote workbook downloaded.' })).catch(e => setMsg({ kind: 'error', text: e.message }))}>Download Excel breakdown</button>
+        <span>The PDF is for the customer and shows prices only. The Excel file has the full cost and time breakdown.</span>
+      </div>}
 
       {current && <ComponentPanel key={`${current.component.id}-${current.estimate?.id ?? 0}-${current.component.part.features.length}`} component={current.component} estimate={current.estimate} price={current.price}
         machines={machines} tools={tools} materials={materials} canEdit={canEdit} run={run} />}
@@ -223,7 +229,7 @@ function ComponentPanel({ component, estimate, price, machines, tools, materials
             <div><label>Setup time</label><strong>{price.setupMinutes.toFixed(0)} min</strong></div>
             <div><label>Total machine hours ({price.quantity} parts)</label><strong>{price.totalHours.toFixed(2)} h</strong></div>
             <div><label>Total cost</label><strong>{money(price.totalCost)}</strong></div>
-            <div><label>Price with {(price.markupFraction * 100).toFixed(0)}% markup</label><strong>{money(price.price)}</strong>{price.minimumChargeApplied && ' (minimum order charge)'}</div>
+            <div><label>Price with {(price.markupFraction * 100).toFixed(0)}% markup</label><strong>{money(price.price)}</strong></div>
             <div><label>Unit price</label><strong>{money(price.unitPrice)}</strong></div>
           </div>
           <p className="lead" style={{ marginTop: 12 }}>The times shown reflect the last saved routing. Save to reprice after edits.</p>

@@ -35,7 +35,13 @@ Limits to know about:
 - The Bedrock plan drafter and print reader are wired in but have not been run against a real model yet.
 - Uploaded files are kept in a folder (`FileStore:RootPath`); S3 is a later `IFileStore` implementation.
 
-Not built yet: quote PDF and Excel output, part chat, feedback loop and calibration from actuals, matching print
+Quote output: `GET /api/jobs/{id}/quote/pdf` gives a customer-facing PDF (prices only) and `/quote/xlsx` gives an
+Excel workbook with the cost, operation and per-tool breakdown. Both need every included component to be fully
+priced, and are marked DRAFT until every estimate is approved. The minimum order charge applies once to the quote
+total. Company name, validity days and terms come from the `Quote` section of `appsettings.json`. PDFsharp-MigraDoc
+is pinned to 6.2.2 (MIT); later versions need a paid license.
+
+Not built yet: part chat, feedback loop and calibration from actuals, matching print
 callouts to model features, SyteLine and tool-library connectors, Entra sign-in in the web app.
 
 ## Layout
