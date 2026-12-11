@@ -1,0 +1,50 @@
+using Microsoft.EntityFrameworkCore;
+using MfgEstimator.Api.Ai;
+using MfgEstimator.Api.Auth;
+using MfgEstimator.Api.Data;
+using MfgEstimator.Api.Endpoints;
+using MfgEstimator.Api.Import;
+using MfgEstimator.Core.Tooling;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Database is a config choice: on-prem SQL Server 2025, RDS or Azure SQL ("SqlServer"), or SQLite for local dev.
+var dbProvider = builder.Configuration["Database:Provider"] ?? "SqlServer";
+var connectionString = builder.Configuration["Database:ConnectionString"];
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("Database:ConnectionString is not configured.");
+builder.Services.AddDbContext<AppDbContext>(o =>
+{
+    if (dbProvider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase)) o.UseSqlite(connectionString);
+    else if (dbProvider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase)) o.UseSqlServer(connectionString);
+    else throw new InvalidOperationException($"Database:Provider '{dbProvider}' is not supported.");
+});
+
+builder.AddAppAuth();
+builder.Services.AddSingleton<IChatClientFactory, ChatClientFactory>();
+builder.Services.AddScoped<PlanDrafterFactory>();
+builder.Services.AddScoped<IToolLibrarySource, DatabaseToolLibrarySource>();
+builder.Services.AddScoped<ShopDataImporter>();
+builder.Services.AddOpenApi();
+builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
+    p.WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:5173"])
+        .AllowAnyHeader().AllowAnyMethod()));
+
+var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+    await DbSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+
+if (app.Environment.IsDevelopment()) app.MapOpenApi();
+
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseMiddleware<CustomerAccessMiddleware>();
+
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapApi();
+
+app.Run();
+
+public partial class Program;

@@ -1,0 +1,77 @@
+// Thin fetch wrapper. In development the API uses a built-in dev user; Entra ID sign-in
+// (MSAL bearer token) plugs in here once the app registration exists.
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api${path}`, init)
+  if (!res.ok) {
+    let message = `${res.status} ${res.statusText}`
+    try {
+      const body = await res.json()
+      if (body?.error) message = body.error
+    } catch { /* not JSON */ }
+    throw new Error(message)
+  }
+  return res.status === 204 ? (undefined as T) : res.json()
+}
+const json = (method: string, body: unknown): RequestInit => ({
+  method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+})
+
+export const api = {
+  get: <T,>(path: string) => request<T>(path),
+  put: <T,>(path: string, body: unknown) => request<T>(path, json('PUT', body)),
+  post: <T,>(path: string, body: unknown) => request<T>(path, json('POST', body)),
+  del: (path: string) => request<void>(path, { method: 'DELETE' }),
+  upload: <T,>(path: string, form: FormData) => request<T>(path, { method: 'POST', body: form }),
+}
+
+export interface Me { name: string; roles: string[] }
+
+export interface ShopRates {
+  id: number; operatorRatePerHour: number; setupRatePerHour: number; programmingRatePerHour: number
+  inspectionRatePerHour: number; overheadFraction: number; defaultMarkupFraction: number
+  electricityCostPerKwh: number; floorSpaceCostPerSqFtYear: number; shiftHoursPerYear: number
+  minimumOrderCharge: number; defaultToleranceIn: number
+}
+
+export interface Machine {
+  id: number; code: string; name: string; make?: string | null; model?: string | null; type: string; axes: number
+  control?: string | null; xTravelIn?: number | null; yTravelIn?: number | null; zTravelIn?: number | null
+  maxSpindleRpm?: number | null; spindlePowerHp?: number | null; spindleTaper?: string | null
+  maxCuttingFeedIpm?: number | null; rapidIpm?: number | null; toolCapacity?: number | null
+  toolChangeSeconds?: number | null; pallets: number; probing: boolean; throughSpindleCoolant: boolean
+  purchasePrice?: number | null; depreciationYears?: number | null; annualMaintenance?: number | null
+  floorSpaceSqFt?: number | null; powerDrawKw?: number | null; operatorsPerMachine: number
+  unattendedCapable: boolean; overrideRatePerHour?: number | null; active: boolean; notes?: string | null
+}
+export interface MachineRate {
+  ownership: number; floorAndPower: number; labor: number; overhead: number; calculated: number
+  override?: number | null; rateUsed: number; unattendedRate?: number | null
+}
+export interface MachineRow { machine: Machine; rate: MachineRate }
+
+export interface Tool {
+  id: number; code: string; description: string; type: string; diameterIn: number; flutes: number
+  cornerRadiusIn: number; toolMaterial?: string | null; coating?: string | null
+}
+export interface CuttingRow {
+  data: {
+    id: number; toolCode: string; material: string; operation: string; featureType: string; strategy?: string | null
+    sfm: number; chipLoadIn: number; axialDocIn?: number | null; radialWocIn?: number | null
+  }
+  toolDescription?: string | null
+  calculated?: { rpm: number; feedIpm: number; mrrIn3PerMin?: number | null; rpmCapped: boolean; feedCapped: boolean } | null
+}
+
+export interface AiSetting {
+  id: number; step: string; provider: string; model?: string | null; promptVersion?: string | null
+  temperature: number; enabled: boolean; changedBy?: string | null; changedAtUtc: string
+}
+export interface AiProvider { key: string; type: string; approvedForControlledData: boolean; models: string[] }
+export interface AiSettingsResponse { settings: AiSetting[]; providers: AiProvider[]; humanOnly: string }
+
+export interface ImportResult {
+  shopRatesUpdated: boolean; machinesAdded: number; machinesUpdated: number; toolsAdded: number; toolsUpdated: number
+  cuttingRowsAdded: number; cuttingRowsUpdated: number; warnings: string[]
+}
+
+export const money = (v?: number | null) => (v == null ? '' : `$${v.toFixed(2)}`)

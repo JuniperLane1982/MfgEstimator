@@ -1,0 +1,111 @@
+namespace MfgEstimator.Core.Domain;
+
+public class Assembly
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string? Customer { get; set; }
+    public int Quantity { get; set; } = 1;
+    public decimal AssemblyLaborHours { get; set; }
+    public bool ControlledData { get; set; }
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public List<Component> Components { get; set; } = [];
+}
+
+public enum Sourcing { Make, Buy, CustomerSupplied }
+
+/// <summary>One line of an assembly. A single-part upload is an assembly with one component.</summary>
+public class Component
+{
+    public int Id { get; set; }
+    public int AssemblyId { get; set; }
+    public int PartId { get; set; }
+    public Part Part { get; set; } = null!;
+    public int QuantityPerAssembly { get; set; } = 1;
+    public Sourcing Sourcing { get; set; } = Sourcing.Make;
+    public bool IncludedInQuote { get; set; } = true;
+    public string? ExclusionReason { get; set; }
+}
+
+public class Part
+{
+    public int Id { get; set; }
+    public string PartNumber { get; set; } = "";
+    public string? Revision { get; set; }
+    public string? Description { get; set; }
+    public string? Material { get; set; }
+    public string? ModelFile { get; set; }
+    public string? PrintFile { get; set; }
+    public List<Feature> Features { get; set; } = [];
+}
+
+public class Feature
+{
+    public int Id { get; set; }
+    public int PartId { get; set; }
+    /// <summary>Hole, Pocket floor, Pocket wall, Thread, Bore, Slot, Face, 3D surface...</summary>
+    public string Type { get; set; } = "";
+    public decimal? DiameterIn { get; set; }
+    public decimal? DepthIn { get; set; }
+    /// <summary>Material removed when roughing this feature, cubic inches.</summary>
+    public decimal? VolumeIn3 { get; set; }
+    /// <summary>Finished surface area, square inches.</summary>
+    public decimal? AreaIn2 { get; set; }
+    public int Count { get; set; } = 1;
+    public string? Tolerance { get; set; }
+    public string? GdtCallout { get; set; }
+    public string? ThreadCallout { get; set; }
+    public string? Finish { get; set; }
+    /// <summary>Model, Print, or Both.</summary>
+    public string Source { get; set; } = "Model";
+    public bool Confirmed { get; set; }
+    public string? ReviewFlag { get; set; }
+}
+
+public class Estimate
+{
+    public int Id { get; set; }
+    public int ComponentId { get; set; }
+    public int Quantity { get; set; }
+    public string DraftedBy { get; set; } = AiSetting.HumanOnly;
+    public string? Model { get; set; }
+    public string? PromptVersion { get; set; }
+    public int Version { get; set; } = 1;
+    public bool Approved { get; set; }
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public List<Operation> Operations { get; set; } = [];
+}
+
+public class Operation
+{
+    public int Id { get; set; }
+    public int EstimateId { get; set; }
+    public int Sequence { get; set; }
+    public int SetupNumber { get; set; } = 1;
+    public string MachineCode { get; set; } = "";
+    public string Description { get; set; } = "";
+    public decimal SetupMinutes { get; set; }
+    public List<ToolPass> ToolPasses { get; set; } = [];
+}
+
+/// <summary>One tool doing one kind of cut on a set of features. The unit of time estimation.</summary>
+public class ToolPass
+{
+    public int Id { get; set; }
+    public int OperationId { get; set; }
+    public int Sequence { get; set; }
+    public string ToolCode { get; set; } = "";
+    public string OperationType { get; set; } = "Roughing";
+    public string FeatureType { get; set; } = CuttingData.AnyFeature;
+    public string? Strategy { get; set; }
+    /// <summary>Roughing: volume to remove (in3). Finishing: area to finish (in2). Hole ops: unused.</summary>
+    public decimal? VolumeIn3 { get; set; }
+    public decimal? AreaIn2 { get; set; }
+    public decimal? HoleDepthIn { get; set; }
+    public int HoleCount { get; set; }
+    public decimal EstimatedCutMinutes { get; set; }
+    public decimal EstimatedNonCutMinutes { get; set; }
+    public decimal CalibrationFactor { get; set; } = 1m;
+    public decimal? CamMinutes { get; set; }
+    public decimal? ActualMinutes { get; set; }
+}

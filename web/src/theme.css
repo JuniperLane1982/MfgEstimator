@@ -1,0 +1,64 @@
+/* Brand palette. Change colors here only. */
+:root {
+  --orizon-orange: #ff6a00; /* PMS 1505 C: buttons, active tab, accents. Not for small text on white (2.9:1). */
+  --carbon-gray: #545759;   /* PMS 425 C: text, nav bar */
+  --airframe-gray: #a3a9ac; /* PMS 429 C: borders, dividers, disabled. Never text. */
+
+  --on-orange: #1a1a1a;     /* near-black text on orange buttons (passes 4.5:1; Carbon on orange does not) */
+  --text: #2f3133;
+  --text-muted: var(--carbon-gray);
+  --surface: #ffffff;
+  --page: #f4f5f5;
+  --border: #d5d8da;
+  --row-hover: #fff3ea;
+
+  /* Status colors are deliberately not brand orange. */
+  --ok: #1b7f3b;
+  --warn: #8a5a00;
+  --error: #b3261e;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: 14px; color: var(--text); background: var(--page); }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 24px 0 8px; }
+p.lead { color: var(--text-muted); margin: 0 0 16px; max-width: 80ch; }
+
+.shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+.nav { background: var(--carbon-gray); color: #fff; padding: 16px 0; }
+.brand { font-weight: 700; font-size: 18px; padding: 0 20px 16px; letter-spacing: 0.5px; }
+.brand span { color: var(--orizon-orange); }
+.nav a { display: block; padding: 10px 20px; color: #fff; text-decoration: none; border-left: 4px solid transparent; }
+.nav a:hover { background: rgba(255, 255, 255, 0.08); }
+.nav a.active { border-left-color: var(--orizon-orange); background: rgba(0, 0, 0, 0.18); font-weight: 600; }
+.nav .section { padding: 16px 20px 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #dfe2e3; }
+.nav .who { padding: 16px 20px; font-size: 12px; color: #dfe2e3; }
+.main { padding: 24px 32px; overflow-x: auto; }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 16px; margin-bottom: 16px; }
+table { border-collapse: collapse; width: 100%; background: var(--surface); }
+th { text-align: left; background: var(--carbon-gray); color: #fff; padding: 8px 10px; font-weight: 600; white-space: nowrap; }
+td { padding: 7px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+tbody tr:hover { background: var(--row-hover); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.key { font-weight: 600; border-left: 3px solid var(--orizon-orange); }
+
+button { font: inherit; padding: 7px 14px; border-radius: 4px; border: 1px solid var(--airframe-gray); background: var(--surface); color: var(--text); cursor: pointer; }
+button.primary { background: var(--orizon-orange); border-color: var(--orizon-orange); color: var(--on-orange); font-weight: 600; }
+button.primary:hover { filter: brightness(0.95); }
+button:disabled { background: #eceeee; border-color: var(--border); color: var(--carbon-gray); cursor: not-allowed; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--orizon-orange); outline-offset: 2px; }
+
+label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 3px; }
+input, select { font: inherit; padding: 6px 8px; border: 1px solid var(--airframe-gray); border-radius: 4px; width: 100%; background: #fff; color: var(--text); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px 16px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.check { display: flex; align-items: center; gap: 6px; }
+.check input { width: auto; }
+
+.msg { padding: 8px 12px; border-radius: 4px; margin: 12px 0; border-left: 4px solid; background: #fff; }
+.msg.ok { border-color: var(--ok); color: var(--ok); }
+.msg.error { border-color: var(--error); color: var(--error); }
+.msg.warn { border-color: var(--warn); color: var(--warn); }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--airframe-gray); font-size: 12px; }
+.tag.dummy { border-color: var(--warn); color: var(--warn); }
