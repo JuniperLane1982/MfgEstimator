@@ -41,6 +41,9 @@ priced, and are marked DRAFT until every estimate is approved. The minimum order
 total. Company name, validity days and terms come from the `Quote` section of `appsettings.json`. PDFsharp-MigraDoc
 is pinned to 6.2.2 (MIT); later versions need a paid license.
 
+TODO (deferred, to be handed off): set the company name and terms shown on the quote PDF. They are blank today and
+come from `Quote:CompanyName` and `Quote:Terms` in `appsettings.json`.
+
 Not built yet: part chat, feedback loop and calibration from actuals, matching print
 callouts to model features, SyteLine and tool-library connectors, Entra sign-in in the web app.
 
