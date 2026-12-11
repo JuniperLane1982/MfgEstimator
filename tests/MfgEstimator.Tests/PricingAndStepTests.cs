@@ -53,15 +53,18 @@ public class EstimatePricerTests
         Assert.Equal(154.15m, price.TotalCost);               // 3.18*10 + 42.35 + 8*10
         Assert.Equal(184.98m, price.Price);                   // 20% markup
         Assert.Equal(18.50m, price.UnitPrice);
-        Assert.False(price.MinimumChargeApplied);
     }
 
     [Fact]
-    public void Minimum_order_charge_applies_to_small_orders()
+    public void Minimum_order_charge_applies_once_to_the_quote_total()
     {
-        var price = Price(Routing(qty: 1), new Part { Material = Al });
-        Assert.True(price.MinimumChargeApplied);
-        Assert.Equal(150m, price.Price);
+        var one = Price(Routing(qty: 1), new Part { Material = Al });
+        Assert.Equal(54.64m, one.Price);                      // (3.18 + 42.35) * 1.2, no minimum per component
+        var small = QuoteTotals.Total([one, one], new ShopRates());
+        Assert.Equal(new QuoteTotal(109.28m, 40.72m, 150m), small);
+        var large = QuoteTotals.Total([Price(Routing(), new Part { Material = Al, StockCostEach = 8m })], new ShopRates());
+        Assert.Equal(new QuoteTotal(184.98m, 0m, 184.98m), large);
+        Assert.Equal(0m, QuoteTotals.Total([], new ShopRates()).Total);
     }
 
     [Fact]

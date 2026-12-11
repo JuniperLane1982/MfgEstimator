@@ -16,7 +16,24 @@ const json = (method: string, body: unknown): RequestInit => ({
   method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 })
 
+async function download(path: string, fallbackName: string) {
+  const res = await fetch(`/api${path}`)
+  if (!res.ok) {
+    let message = `${res.status} ${res.statusText}`
+    try { const body = await res.json(); if (body?.error) message = body.error } catch { /* not JSON */ }
+    throw new Error(message)
+  }
+  const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? fallbackName
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 export const api = {
+  download,
   get: <T,>(path: string) => request<T>(path),
   put: <T,>(path: string, body: unknown) => request<T>(path, json('PUT', body)),
   post: <T,>(path: string, body: unknown) => request<T>(path, json('POST', body)),
@@ -110,11 +127,11 @@ export interface PricedOperation {
 export interface EstimatePrice {
   quantity: number; operations: PricedOperation[]; runMinutesPerPart: number; setupMinutes: number; totalHours: number
   runCostPerPart: number; setupCost: number; stockCostEach: number; totalCost: number; markupFraction: number
-  price: number; unitPrice: number; minimumChargeApplied: boolean; complete: boolean; warnings: string[]
+  price: number; unitPrice: number; complete: boolean; warnings: string[]
 }
 export interface JobSummary { id: number; name: string; customer?: string | null; quantity: number; controlledData: boolean; createdAtUtc: string; components: number }
 export interface JobDetail {
   job: Omit<JobSummary, 'components'>
   components: { component: JobComponent; estimate: Estimate | null; price: EstimatePrice | null }[]
-  quote: { includedComponents: number; excludedComponents: number; unpriced: number; totalPrice: number; totalHours: number }
+  quote: { includedComponents: number; excludedComponents: number; unpriced: number; subtotal: number; minimumAdjustment: number; totalPrice: number; totalHours: number }
 }

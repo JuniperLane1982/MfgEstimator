@@ -4,6 +4,7 @@ using MfgEstimator.Api.Auth;
 using MfgEstimator.Api.Data;
 using MfgEstimator.Api.Endpoints;
 using MfgEstimator.Api.Import;
+using MfgEstimator.Api.Quotes;
 using MfgEstimator.Core.Tooling;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,6 +27,9 @@ builder.Services.AddScoped<PlanDrafterFactory>();
 builder.Services.AddScoped<IToolLibrarySource, DatabaseToolLibrarySource>();
 builder.Services.AddScoped<ShopDataImporter>();
 builder.Services.AddSingleton<IFileStore, FolderFileStore>();
+builder.Services.AddScoped<QuoteBuilder>();
+builder.Services.AddSingleton<IQuoteExporter, PdfQuoteExporter>();
+builder.Services.AddSingleton<IQuoteExporter, ExcelQuoteExporter>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 210 * 1024 * 1024);
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(f => f.MultipartBodyLengthLimit = 210 * 1024 * 1024);
