@@ -168,7 +168,8 @@ public static class JobEndpoints
             try
             {
                 var drafter = await drafters.CreateAsync(job.ControlledData);
-                draft = await drafter.DraftAsync(new PlanRequest(c.Part, job.Quantity * c.QuantityPerAssembly, ctx.Machines, ctx.Tools, []));
+                draft = await drafter.DraftAsync(new PlanRequest(c.Part, job.Quantity * c.QuantityPerAssembly, ctx.Machines, ctx.Tools,
+                    await LearningEndpoints.SimilarJobNotesAsync(db, c.Part.Material)));
             }
             catch (Exception ex)
             {
@@ -183,6 +184,10 @@ public static class JobEndpoints
                 Operations = ToOperations(draft.Operations.Select(o => new OperationInput(o.SetupNumber, o.MachineCode, o.Description, o.SetupMinutes,
                     o.ToolPasses.Select(p => new ToolPassInput(p.ToolCode, p.OperationType, p.FeatureType, p.Strategy, p.VolumeIn3, p.AreaIn2, p.HoleDepthIn, p.HoleCount)).ToList())).ToList()),
             };
+            // Start from what finished jobs taught us about each tool, material and operation.
+            var learned = await LearningEndpoints.LoadModelAsync(db);
+            foreach (var p in estimate.Operations.SelectMany(o => o.ToolPasses))
+                p.CalibrationFactor = learned.FactorFor(p.ToolCode, c.Part.Material, p.OperationType, p.FeatureType);
             db.Estimates.Add(estimate);
             await db.SaveChangesAsync();
             return Results.Ok(new { estimate, price = ctx.Price(estimate, c.Part) });
@@ -193,6 +198,8 @@ public static class JobEndpoints
         {
             var estimate = await db.Estimates.Include(e => e.Operations).ThenInclude(o => o.ToolPasses).FirstOrDefaultAsync(e => e.Id == id);
             if (estimate is null) return Results.NotFound();
+            if (estimate.ActualsRecordedAtUtc != null)
+                return Results.BadRequest(new { error = "This estimate has actuals recorded and is locked. Draft a new version to change it." });
             if (input.Operations.Any(o => string.IsNullOrWhiteSpace(o.MachineCode))) return Results.BadRequest(new { error = "Every operation needs a machine." });
             if (input.Operations.Any(o => o.SetupMinutes < 0)) return Results.BadRequest(new { error = "Setup minutes cannot be negative." });
             if (input.Operations.SelectMany(o => o.ToolPasses).Any(p => string.IsNullOrWhiteSpace(p.ToolCode)))

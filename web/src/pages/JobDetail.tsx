@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PartChat } from './PartChat'
+import { Actuals } from './Actuals'
 import { api, money, type CuttingRow, type Estimate, type EstimatePrice, type Feature, type JobComponent, type JobDetail, type MachineRow, type Operation, type Tool, type ToolPass } from '../api'
 
 const featureTypes = ['Hole', 'Bore', 'Thread', 'Pocket floor', 'Pocket wall', 'Slot', 'Face', 'Outside profile', 'Chamfer', '3D surface']
@@ -119,6 +120,7 @@ function ComponentPanel({ component, estimate, price, machines, tools, materials
   const setPass = (i: number, k: number, patch: Partial<ToolPass>) =>
     setOp(i, { toolPasses: ops[i].toolPasses.map((p, j) => (j === k ? { ...p, ...patch } : p)) })
   const newPass = (): ToolPass => ({ toolCode: tools[0]?.code ?? '', operationType: 'Roughing', featureType: 'Any', holeCount: 0, calibrationFactor: 1 })
+  const locked = !!estimate?.actualsRecordedAtUtc
   const saveRouting = (approved: boolean) =>
     run(() => api.put(`/estimates/${estimate!.id}`, { operations: ops, approved }), approved ? 'Estimate approved.' : 'Routing saved and repriced.')
 
@@ -196,7 +198,7 @@ function ComponentPanel({ component, estimate, price, machines, tools, materials
               </div>
               <table style={{ marginTop: 12 }}>
                 <thead><tr><th>Tool</th><th>Operation</th><th>Feature type</th><th>Volume (in3)</th><th>Area (in2)</th><th>Hole depth (in)</th><th>Holes</th>
-                  <th className="num">Cut min</th><th className="num">Non-cut min</th><th className="num">Min per part</th><th className="num">RPM / feed</th><th></th></tr></thead>
+                  <th className="num">Cut min</th><th className="num">Non-cut min</th><th className="num" title="Correction learned from finished jobs. 1.00 means no correction.">Learned factor</th><th className="num">Min per part</th><th className="num">RPM / feed</th><th></th></tr></thead>
                 <tbody>
                   {op.toolPasses.map((p, k) => {
                     const pp = priced?.toolPasses[k]
@@ -213,6 +215,7 @@ function ComponentPanel({ component, estimate, price, machines, tools, materials
                         <td><input aria-label="Hole depth" type="number" step="any" style={{ width: 80 }} disabled={!hole} value={p.holeDepthIn ?? ''} onChange={e => setPass(i, k, { holeDepthIn: num(e.target.value) })} /></td>
                         <td><input aria-label="Hole count" type="number" min="0" style={{ width: 60 }} disabled={!hole} value={p.holeCount} onChange={e => setPass(i, k, { holeCount: Number(e.target.value) })} /></td>
                         <td className="num">{pp?.cutMinutes.toFixed(2)}</td><td className="num">{pp?.nonCutMinutes.toFixed(2)}</td>
+                        <td className="num">{(pp?.calibrationFactor ?? p.calibrationFactor).toFixed(2)}</td>
                         <td className="num"><strong>{pp?.warning ? 'Not priced' : pp?.minutes.toFixed(2)}</strong></td>
                         <td className="num">{pp?.rpm ? `${pp.rpm.toLocaleString()} / ${pp.feedIpm}${pp.speedCapped ? ' (capped)' : ''}` : ''}</td>
                         <td><button onClick={() => setOp(i, { toolPasses: op.toolPasses.filter((_, j) => j !== k) })}>Remove</button></td>
@@ -229,11 +232,16 @@ function ComponentPanel({ component, estimate, price, machines, tools, materials
             </div>
           )
         })}
-        {canEdit && <div className="row">
+        {locked && <div className="msg warn">Actual times are recorded against this version, so its routing is locked. Draft a new version to make changes.</div>}
+        {canEdit && locked && <div className="row"><button onClick={() => run(() => api.post(`/components/${component.id}/estimates/draft`, {}), 'New routing version drafted.')}>Draft a new version</button></div>}
+        {canEdit && !locked && <div className="row">
           <button onClick={() => setOps(os => [...os, { setupNumber: os.length + 1, machineCode: machines[0]?.machine.code ?? '', description: '', setupMinutes: 0, toolPasses: [] }])}>Add operation</button>
           <button className="primary" onClick={() => saveRouting(false)}>Save and reprice</button>
           <button onClick={() => saveRouting(true)}>Save and approve</button>
           <button onClick={() => run(() => api.post(`/components/${component.id}/estimates/draft`, {}), 'New routing version drafted.')}>Draft a new version</button>
+          <button title="Uses the last saved routing" onClick={() => run(() => api.post<{ changed: number; learned: number; total: number }>(`/estimates/${estimate.id}/apply-learning`, {}),
+            r => r.learned === 0 ? 'No learned times apply to these tool passes yet. Record actuals on finished jobs first.'
+              : `Learned times cover ${r.learned} of ${r.total} tool passes; ${r.changed} changed.${r.changed ? ' The estimate needs approving again.' : ''}`)}>Apply learned times</button>
         </div>}
         {price && <div className="card" style={{ marginTop: 16 }}>
           <div className="grid">
@@ -247,6 +255,7 @@ function ComponentPanel({ component, estimate, price, machines, tools, materials
           <p className="lead" style={{ marginTop: 12 }}>The times shown reflect the last saved routing. Save to reprice after edits.</p>
         </div>}
       </>}
+      {canEdit && estimate && (estimate.approved || locked) && <Actuals estimate={estimate} price={price} run={run} />}
       {canEdit && <PartChat componentId={component.id} partNumber={part.partNumber} />}
     </>
   )

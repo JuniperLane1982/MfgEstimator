@@ -52,10 +52,18 @@ rates, and the tool library. It suggests; it never changes the estimate. Convers
 Estimators only, and controlled (ITAR/CUI) jobs only go to providers approved for them. Adding this table to an
 existing dev database means deleting `mfgestimator.dev.db` once (no migrations yet).
 
+Feedback loop: once an estimate is approved, the job page takes actual times from the shop floor (setup minutes per
+operation, minutes per part per tool pass, quantity made, a note). Saving them locks that routing version. From those
+actuals the app learns a correction factor per tool, material, operation and feature type (median of actual over
+calculated, used from 3 measurements, kept between 0.5 and 3, most specific match wins). New routings start with the
+learned factors, "Apply learned times" updates an existing one, and the Learning page shows the factors and quoted
+versus actual accuracy. Finished jobs in the same material are also passed to the plan drafter as examples. The
+similarity search over past jobs with embeddings is not built yet.
+
 TODO (deferred, to be handed off): set the company name and terms shown on the quote PDF. They are blank today and
 come from `Quote:CompanyName` and `Quote:Terms` in `appsettings.json`.
 
-Not built yet: feedback loop and calibration from actuals, SyteLine and tool-library connectors, Entra sign-in in the web app.
+Not built yet: embedding search over past jobs, SyteLine and tool-library connectors, Entra sign-in in the web app.
 
 ## Layout
 

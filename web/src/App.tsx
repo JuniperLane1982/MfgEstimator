@@ -4,6 +4,7 @@ import { api, type Me } from './api'
 import AiSettings from './pages/AiSettings'
 import Access from './pages/Access'
 import JobDetailPage from './pages/JobDetail'
+import Learning from './pages/Learning'
 import Jobs from './pages/Jobs'
 import Machines from './pages/Machines'
 import ShopRatesPage from './pages/ShopRates'
@@ -22,6 +23,7 @@ export default function App() {
         <div className="brand">Mfg<span>Estimator</span></div>
         <div className="section">Estimating</div>
         <NavLink to="/jobs">Jobs</NavLink>
+        <NavLink to="/learning">Learning</NavLink>
         <div className="section">Shop data</div>
         <NavLink to="/machines">Machines and rates</NavLink>
         <NavLink to="/shop-rates">Shop rates</NavLink>
@@ -39,6 +41,7 @@ export default function App() {
           <Route path="/" element={<Navigate to="/jobs" replace />} />
           <Route path="/jobs" element={<Jobs canEdit={canEstimate} />} />
           <Route path="/jobs/:id" element={<JobDetailPage canEdit={canEstimate} />} />
+          <Route path="/learning" element={<Learning />} />
           <Route path="/machines" element={<Machines canEdit={isAdmin} />} />
           <Route path="/shop-rates" element={<ShopRatesPage canEdit={isAdmin} />} />
           <Route path="/tools" element={<ToolLibrary />} />

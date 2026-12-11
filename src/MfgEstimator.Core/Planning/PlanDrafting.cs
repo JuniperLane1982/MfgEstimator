@@ -44,6 +44,7 @@ public class LlmPlanDrafter(IChatClient chat, string providerName, string? model
         You are a CNC process planner. Given a part's features, the shop's machines and its tool library,
         draft a routing. Use only machine codes and tool codes from the lists provided.
         Do not estimate time or cost; the shop's software computes those.
+        similarJobs lists finished jobs in the same material with planned and measured times; prefer what worked there.
         Reply with JSON only, in this shape:
         {"operations":[{"setupNumber":1,"machineCode":"","description":"","setupMinutes":0,
           "toolPasses":[{"toolCode":"","operationType":"Roughing|Finishing|Drilling|Reaming|Tapping|Chamfering|Spot drilling",
