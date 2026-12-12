@@ -400,3 +400,62 @@ public class CalibrationTests
         Assert.Null(MfgEstimator.Core.Learning.Accuracy.Summarize([]).MeanAbsoluteErrorPercent);
     }
 }
+
+public class GeometryFeatureTests
+{
+    private static MfgEstimator.Core.Cad.PartGeometry Plate() => new("Base Plate", 1,
+        BoundingBoxIn: [4m, 3m, 1m], VolumeIn3: 11.2168m, StockVolumeIn3: 12m, RemovedVolumeIn3: 0.7832m, MinInternalRadiusIn: 0.125m,
+        Holes: [new(0.5m, 0.75m, false, 1, [0m, 0m, 1m]), new(0.201m, 1m, true, 4, [0m, 0m, 1m]), new(0.25m, 0.5m, false, 1, [-1m, 0m, 0m])],
+        Floors: [new(0.4m, 1.1866m, 1, [0m, 0m, 1m])],
+        AccessDirections: [[0m, 0m, 1m], [-1m, 0m, 0m]]);
+
+    [Fact]
+    public void Measured_geometry_becomes_unconfirmed_features_and_part_size()
+    {
+        var part = new Part();
+        MfgEstimator.Core.Cad.GeometryFeatures.ApplyTo(part, Plate(), "Open CASCADE");
+        Assert.Equal((4m, 3m, 1m, 0.7832m, 0.125m, "+Z, -X", "Open CASCADE"),
+            (part.BoundingXIn, part.BoundingYIn, part.BoundingZIn, part.StockRemovalIn3, part.MinInternalRadiusIn, part.SetupDirections, part.GeometryEngine));
+
+        var features = MfgEstimator.Core.Cad.GeometryFeatures.ToFeatures(Plate());
+        Assert.Equal(4, features.Count);
+        Assert.All(features, f => Assert.False(f.Confirmed));
+        var through = features.Single(f => f.DiameterIn == 0.201m);
+        Assert.Equal((4, 1m, true, "+Z"), (through.Count, through.DepthIn, through.Through, through.Direction));
+        Assert.Contains("through hole from +Z", through.ReviewFlag);
+        Assert.Contains("blind hole from -X", features.Single(f => f.DiameterIn == 0.25m).ReviewFlag);
+        var floor = features.Single(f => f.Type == "Pocket floor");
+        Assert.Equal((0.4m, 1.1866m, 0.4746m), (floor.DepthIn, floor.AreaIn2, floor.VolumeIn3));
+    }
+
+    [Fact]
+    public void Direction_names_cover_axes_and_angles()
+    {
+        Assert.Equal("-Y", MfgEstimator.Core.Cad.GeometryFeatures.DirectionName([0m, -1m, 0m]));
+        Assert.Equal("(0.71, 0, 0.71)", MfgEstimator.Core.Cad.GeometryFeatures.DirectionName([0.707m, 0m, 0.707m]));
+        Assert.Equal("", MfgEstimator.Core.Cad.GeometryFeatures.DirectionName(null));
+    }
+
+    [Fact]
+    public async Task Basic_engine_reports_cylinders_without_depth()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"basic-{Guid.NewGuid():N}.step");
+        await File.WriteAllTextAsync(path, """
+            ISO-10303-21;
+            DATA;
+            #60=CYLINDRICAL_SURFACE('',#61,2.5527);
+            #62=CYLINDRICAL_SURFACE('',#63,2.5527);
+            #70=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));
+            ENDSEC;
+            END-ISO-10303-21;
+            """);
+        try
+        {
+            var g = await new MfgEstimator.Core.Cad.BasicStepEngine().AnalyzeAsync(path);
+            var hole = Assert.Single(Assert.Single(g.Parts).Holes!);
+            Assert.Equal((0.201m, 2, (bool?)null, (decimal?)null), (hole.DiameterIn, hole.Count, hole.Through, hole.DepthIn));
+            Assert.StartsWith("Cylindrical face", Assert.Single(MfgEstimator.Core.Cad.GeometryFeatures.ToFeatures(g.Parts[0])).ReviewFlag);
+        }
+        finally { File.Delete(path); }
+    }
+}

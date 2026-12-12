@@ -346,6 +346,10 @@ namespace MfgEstimator.Api.Data.Migrations.SqlServer
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<string>("Direction")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
                     b.Property<string>("Finish")
                         .HasMaxLength(400)
                         .HasColumnType("nvarchar(400)");
@@ -369,6 +373,9 @@ namespace MfgEstimator.Api.Data.Migrations.SqlServer
                     b.Property<string>("ThreadCallout")
                         .HasMaxLength(400)
                         .HasColumnType("nvarchar(400)");
+
+                    b.Property<bool?>("Through")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Tolerance")
                         .HasMaxLength(400)
@@ -583,13 +590,33 @@ namespace MfgEstimator.Api.Data.Migrations.SqlServer
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal?>("BoundingXIn")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("BoundingYIn")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("BoundingZIn")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
                     b.Property<string>("Description")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("GeometryEngine")
                         .HasMaxLength(400)
                         .HasColumnType("nvarchar(400)");
 
                     b.Property<string>("Material")
                         .HasMaxLength(400)
                         .HasColumnType("nvarchar(400)");
+
+                    b.Property<decimal?>("MinInternalRadiusIn")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("ModelFile")
                         .HasMaxLength(400)
@@ -608,7 +635,19 @@ namespace MfgEstimator.Api.Data.Migrations.SqlServer
                         .HasMaxLength(400)
                         .HasColumnType("nvarchar(400)");
 
+                    b.Property<string>("SetupDirections")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
                     b.Property<decimal>("StockCostEach")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("StockRemovalIn3")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal?>("VolumeIn3")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 

@@ -29,9 +29,9 @@ computed in C#, never by the model.
 
 Limits to know about:
 
-- The STEP reader has no CAD kernel. It reads the assembly tree and, for single-part files, the diameters of
-  cylindrical faces (as unconfirmed hole candidates). It does not recognize pockets, depths or volumes, so
-  roughing volumes and finishing areas are typed in. A feature recognition engine replaces it later.
+- Feature recognition from STEP has been checked on generated test parts with known geometry, not on real
+  customer models yet. Without the Open CASCADE worker the basic reader gives only the assembly tree and cylinder
+  diameters.
 - The Bedrock plan drafter and print reader are wired in but have not been run against a real model yet.
 - Uploaded files are kept in a folder (`FileStore:RootPath`); S3 is a later `IFileStore` implementation.
 
@@ -58,6 +58,26 @@ calculated, used from 3 measurements, kept between 0.5 and 3, most specific matc
 learned factors, "Apply learned times" updates an existing one, and the Learning page shows the factors and quoted
 versus actual accuracy. Finished jobs in the same material are also passed to the plan drafter as examples. The
 similarity search over past jobs with embeddings is not built yet.
+
+STEP feature recognition: uploading a solid model measures it with Open CASCADE. For every part, including each
+part of an assembly, it finds the bounding size, volume, material to remove from a block that size, the smallest
+inside corner radius, the sides a tool must reach, holes (diameter, depth, through or blind, count, which side) and
+pocket or step floors (depth, area, volume). Everything arrives unconfirmed for the estimator to check, and feeds
+the plan drafter and the chat. Not recognised yet: threads (use the print), chamfers, fillets on outside edges,
+turned profiles and freeform surfaces.
+
+The engine sits behind `IStepGeometryEngine` (`src/MfgEstimator.Core/Cad/StepGeometry.cs`), so a commercial kernel
+such as CAD Exchanger can replace it. Open CASCADE runs as a separate worker process,
+`tools/step-features/step_features.py`, which reads one local file and makes no network calls. Set it up once:
+
+```
+python3 -m venv tools/step-features/.venv
+tools/step-features/.venv/bin/pip install -r tools/step-features/requirements.txt
+```
+
+`Cad:OpenCascade:PythonPath` points at that Python (already set for development). If the worker is missing or
+cannot read a model, the upload still works with the basic text reader and says so. `Cad:Engine` = `Basic` turns
+Open CASCADE off.
 
 TODO (deferred, to be handed off): set the company name and terms shown on the quote PDF. They are blank today and
 come from `Quote:CompanyName` and `Quote:Terms` in `appsettings.json`.

@@ -256,7 +256,7 @@ public static class JobEndpoints
         return (clients.Create(provider.Key, s.Model), null);
     }
 
-    private static async Task<IResult> CreateJob(HttpRequest request, AppDbContext db, IFileStore files)
+    private static async Task<IResult> CreateJob(HttpRequest request, AppDbContext db, IFileStore files, MfgEstimator.Api.Cad.StepGeometryService geometry)
     {
         if (!request.HasFormContentType) return Results.BadRequest(new { error = "Send the job as a form with files." });
         var form = await request.ReadFormAsync();
@@ -274,15 +274,20 @@ public static class JobEndpoints
         if ((model?.Length ?? 0) > MaxUploadBytes || (print?.Length ?? 0) > MaxUploadBytes)
             return Results.BadRequest(new { error = "Files must be 100 MB or smaller." });
 
-        StepSummary? step = null;
+        StepGeometry? step = null;
         if (model is not null)
         {
+            // The geometry engine needs a file on disk. The copy is removed as soon as it has been measured.
+            string temp = Path.Combine(Path.GetTempPath(), $"mfgest-{Guid.NewGuid():N}.step");
             try
             {
-                using var reader = new StreamReader(model.OpenReadStream(), Encoding.Latin1);
-                step = StepReader.Read(await reader.ReadToEndAsync());
+                await using (var target = File.Create(temp))
+                await using (var source = model.OpenReadStream())
+                    await source.CopyToAsync(target);
+                step = await geometry.AnalyzeAsync(temp);
             }
             catch (FormatException ex) { return Results.BadRequest(new { error = $"Could not read the solid model: {ex.Message}" }); }
+            finally { File.Delete(temp); }
         }
 
         string folder = $"jobs/{DateTime.UtcNow:yyyyMMdd}";
@@ -296,23 +301,24 @@ public static class JobEndpoints
             ControlledData = string.Equals(form["controlledData"], "true", StringComparison.OrdinalIgnoreCase),
         };
         string? material = NullIfEmpty(form["material"]);
-        var found = step?.Components is { Count: > 0 } list ? list : [new StepComponent(name, 1)];
-        bool single = found.Count == 1;
-        foreach (var c in found)
+        var found = step?.Parts ?? [new PartGeometry(name, 1)];
+        foreach (var g in found)
         {
-            var part = new Part { PartNumber = c.Name, Material = material, ModelFile = modelPath, PrintFile = printPath };
-            // Cylinder sizes can only be tied to a part when the file holds a single part.
-            if (single && step is not null)
-                part.Features = step.Cylinders.Select(cyl => new Feature
-                {
-                    Type = "Hole", DiameterIn = cyl.DiameterIn, Count = cyl.FaceCount, Source = "Model", Confirmed = false,
-                    ReviewFlag = "Cylindrical face from the model: confirm hole, bore or boss, and the count",
-                }).ToList();
-            job.Components.Add(new Component { Part = part, QuantityPerAssembly = c.Quantity });
+            var part = new Part
+            {
+                PartNumber = string.IsNullOrWhiteSpace(g.Name) ? name : g.Name,
+                Material = material, ModelFile = modelPath, PrintFile = printPath,
+            };
+            if (step is not null)
+            {
+                GeometryFeatures.ApplyTo(part, g, step.Engine);
+                part.Features = GeometryFeatures.ToFeatures(g);
+            }
+            job.Components.Add(new Component { Part = part, QuantityPerAssembly = Math.Max(g.Instances, 1) });
         }
         db.Assemblies.Add(job);
         await db.SaveChangesAsync();
-        return Results.Created($"/api/jobs/{job.Id}", new { job.Id, components = job.Components.Count });
+        return Results.Created($"/api/jobs/{job.Id}", new { job.Id, components = job.Components.Count, engine = step?.Engine, warnings = step?.Warnings ?? [] });
     }
 
     private static string? NullIfEmpty(Microsoft.Extensions.Primitives.StringValues v) =>

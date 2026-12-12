@@ -26,6 +26,8 @@ builder.Services.AddScoped<PlanDrafterFactory>();
 builder.Services.AddScoped<IToolLibrarySource, DatabaseToolLibrarySource>();
 builder.Services.AddScoped<ShopDataImporter>();
 builder.Services.AddSingleton<IFileStore, FolderFileStore>();
+builder.Services.AddSingleton<MfgEstimator.Api.Cad.OpenCascadeEngine>();
+builder.Services.AddSingleton<MfgEstimator.Api.Cad.StepGeometryService>();
 builder.Services.AddScoped<QuoteBuilder>();
 builder.Services.AddSingleton<IQuoteExporter, PdfQuoteExporter>();
 builder.Services.AddSingleton<IQuoteExporter, ExcelQuoteExporter>();

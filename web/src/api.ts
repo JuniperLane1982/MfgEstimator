@@ -96,11 +96,13 @@ export const money = (v?: number | null) => (v == null ? '' : `$${v.toFixed(2)}`
 export interface Feature {
   id?: number; type: string; diameterIn?: number | null; depthIn?: number | null; volumeIn3?: number | null; areaIn2?: number | null
   count: number; tolerance?: string | null; gdtCallout?: string | null; threadCallout?: string | null; finish?: string | null
-  source: string; confirmed: boolean; reviewFlag?: string | null
+  source: string; confirmed: boolean; reviewFlag?: string | null; through?: boolean | null; direction?: string | null
 }
 export interface Part {
   id: number; partNumber: string; revision?: string | null; description?: string | null; material?: string | null
   stockCostEach: number; modelFile?: string | null; printFile?: string | null; features: Feature[]
+  geometryEngine?: string | null; boundingXIn?: number | null; boundingYIn?: number | null; boundingZIn?: number | null
+  volumeIn3?: number | null; stockRemovalIn3?: number | null; minInternalRadiusIn?: number | null; setupDirections?: string | null
 }
 export interface JobComponent {
   id: number; partId: number; part: Part; quantityPerAssembly: number; sourcing: 'Make' | 'Buy' | 'CustomerSupplied'
