@@ -1,10 +1,15 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using MfgEstimator.Core.Domain;
 using MfgEstimator.Core.Tooling;
 
 namespace MfgEstimator.Api.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+/// <summary>
+/// The model. Use one of the two provider contexts below; each keeps its own migrations, because a migration
+/// written for SQL Server does not run on SQLite and the reverse.
+/// </summary>
+public abstract class AppDbContext(DbContextOptions options) : DbContext(options)
 {
     public DbSet<ShopRates> ShopRates => Set<ShopRates>();
     public DbSet<Machine> Machines => Set<Machine>();
@@ -46,13 +51,47 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     }
 }
 
+/// <summary>Production: on-prem SQL Server 2025, RDS or Azure SQL. Migrations in Data/Migrations/SqlServer.</summary>
+public class SqlServerDbContext(DbContextOptions<SqlServerDbContext> options) : AppDbContext(options);
+
+/// <summary>Local development. Migrations in Data/Migrations/Sqlite.</summary>
+public class SqliteDbContext(DbContextOptions<SqliteDbContext> options) : AppDbContext(options);
+
+// Used only by "dotnet ef" to build migrations; it never connects to a database.
+public class SqlServerDesignFactory : Microsoft.EntityFrameworkCore.Design.IDesignTimeDbContextFactory<SqlServerDbContext>
+{
+    public SqlServerDbContext CreateDbContext(string[] args) =>
+        new(new DbContextOptionsBuilder<SqlServerDbContext>().UseSqlServer("Server=design-time;Database=MfgEstimator").Options);
+}
+
+public class SqliteDesignFactory : Microsoft.EntityFrameworkCore.Design.IDesignTimeDbContextFactory<SqliteDbContext>
+{
+    public SqliteDbContext CreateDbContext(string[] args) =>
+        new(new DbContextOptionsBuilder<SqliteDbContext>().UseSqlite("Data Source=design-time.db").Options);
+}
+
 public static class DbSeeder
 {
+    /// <summary>
+    /// Brings the schema up to date. A database made before migrations existed has tables but no migration
+    /// history, and cannot be upgraded safely, so that case stops with instructions instead of guessing.
+    /// </summary>
+    public static async Task MigrateAsync(AppDbContext db)
+    {
+        var creator = db.GetService<Microsoft.EntityFrameworkCore.Storage.IRelationalDatabaseCreator>();
+        bool hasTables = await creator.ExistsAsync() && await creator.HasTablesAsync();
+        if (hasTables && !(await db.Database.GetAppliedMigrationsAsync()).Any())
+            throw new InvalidOperationException(
+                "This database was created before migrations were added and has no migration history. " +
+                "For a local dev database, delete the file (mfgestimator.dev.db) and start again. " +
+                "For a database with data to keep, see 'Database migrations' in the README.");
+        await db.Database.MigrateAsync();
+    }
+
     /// <summary>Creates the schema and first-run data: default rates, dummy tool library, AI settings.</summary>
     public static async Task SeedAsync(AppDbContext db)
     {
-        // Scaffold stage: EnsureCreated. Switch to EF migrations before the first production deploy.
-        await db.Database.EnsureCreatedAsync();
+        await MigrateAsync(db);
 
         if (!await db.ShopRates.AnyAsync()) db.ShopRates.Add(new ShopRates());
 

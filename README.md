@@ -49,8 +49,7 @@ and model holes with no callout are flagged for review. Nothing is confirmed aut
 Part chat: the job page has an "Ask the AI" panel for each component. The model set for the Chat step under AI
 settings answers from the part's features, the saved routing with per-tool times and costs, the machines and
 rates, and the tool library. It suggests; it never changes the estimate. Conversations are stored per component.
-Estimators only, and controlled (ITAR/CUI) jobs only go to providers approved for them. Adding this table to an
-existing dev database means deleting `mfgestimator.dev.db` once (no migrations yet).
+Estimators only, and controlled (ITAR/CUI) jobs only go to providers approved for them.
 
 Feedback loop: once an estimate is approved, the job page takes actual times from the shop floor (setup minutes per
 operation, minutes per part per tool pass, quantity made, a note). Saving them locks that routing version. From those
@@ -64,6 +63,24 @@ TODO (deferred, to be handed off): set the company name and terms shown on the q
 come from `Quote:CompanyName` and `Quote:Terms` in `appsettings.json`.
 
 Not built yet: embedding search over past jobs, SyteLine and tool-library connectors, Entra sign-in in the web app.
+
+## Database migrations
+
+The API applies pending migrations when it starts, so a deploy upgrades the database without losing data.
+SQL Server and SQLite each have their own set, in `src/MfgEstimator.Api/Data/Migrations/SqlServer` and
+`.../Sqlite`, because a migration written for one does not run on the other.
+
+- After changing the model, run `scripts/add-migration.sh NameOfChange`. It adds the migration to both sets.
+  Commit the generated files.
+- `dotnet ef migrations has-pending-model-changes --project src/MfgEstimator.Api --context SqlServerDbContext`
+  tells you whether a model change is missing its migration.
+- To review or hand the SQL to a DBA instead of letting the API apply it:
+  `dotnet ef migrations script --idempotent --project src/MfgEstimator.Api --context SqlServerDbContext`.
+- A database made before migrations existed (by `EnsureCreated`) has no migration history and the API refuses to
+  start on it. Delete a local `mfgestimator.dev.db`. If such a database ever holds data worth keeping, create the
+  `__EFMigrationsHistory` table and insert the `Initial` migration's id so later migrations apply on top.
+
+The SQL Server migrations have been generated and scripted but not yet run against a real SQL Server.
 
 ## Layout
 
@@ -92,8 +109,8 @@ dotnet test
 ## Configuration (`appsettings.json`, environment variables or a secret store)
 
 - `Database:Provider`: `SqlServer` (on-prem SQL Server 2025, RDS or Azure SQL) or `Sqlite` (dev).
-  `Database:ConnectionString`: required. The schema is created with `EnsureCreated` for now;
-  switch to EF migrations before the first production deploy.
+  `Database:ConnectionString`: required. The schema is created and upgraded by EF migrations at startup
+  (see Database migrations below).
 - `AzureAd:*`: Entra ID app registration. When `ClientId` is empty the API only starts in Development,
   using the dev user in `Auth:DevUser`.
 - `Auth:RoleGroups:<Role>`: the AD group object id for each role
