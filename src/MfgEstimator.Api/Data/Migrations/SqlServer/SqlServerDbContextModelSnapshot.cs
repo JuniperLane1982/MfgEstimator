@@ -639,6 +639,10 @@ namespace MfgEstimator.Api.Data.Migrations.SqlServer
                         .HasMaxLength(400)
                         .HasColumnType("nvarchar(400)");
 
+                    b.Property<string>("ShapeClass")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
                     b.Property<decimal>("StockCostEach")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");

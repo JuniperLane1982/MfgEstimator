@@ -44,6 +44,7 @@ public class LlmPlanDrafter(IChatClient chat, string providerName, string? model
         You are a CNC process planner. Given a part's features, the shop's machines and its tool library,
         draft a routing. Use only machine codes and tool codes from the lists provided.
         Do not estimate time or cost; the shop's software computes those.
+        Put a part whose shape is Turned on a lathe when the shop has one.
         Plan one setup for each side the tool must reach unless a machine with more axes covers several.
         Keep cutters for pockets no larger than twice the smallest inside corner radius.
         similarJobs lists finished jobs in the same material with planned and measured times; prefer what worked there.
@@ -65,6 +66,7 @@ public class LlmPlanDrafter(IChatClient chat, string providerName, string? model
                 request.Part.VolumeIn3, materialToRemoveFromABlockIn3 = request.Part.StockRemovalIn3,
                 smallestInsideCornerRadiusIn = request.Part.MinInternalRadiusIn,
                 sidesTheToolMustReach = request.Part.SetupDirections,
+                shape = request.Part.ShapeClass,
                 request.Part.Features,
             },
             request.Quantity,

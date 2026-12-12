@@ -105,6 +105,7 @@ public class PartChat(IChatClient chat)
                 sizeIn = part.BoundingXIn is null ? null : new[] { part.BoundingXIn, part.BoundingYIn, part.BoundingZIn },
                 part.VolumeIn3, materialToRemoveFromABlockIn3 = part.StockRemovalIn3,
                 smallestInsideCornerRadiusIn = part.MinInternalRadiusIn, sidesTheToolMustReach = part.SetupDirections,
+                shape = part.ShapeClass,
             },
             features = part.Features.Select(f => new
             {

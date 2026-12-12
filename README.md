@@ -63,8 +63,12 @@ STEP feature recognition: uploading a solid model measures it with Open CASCADE.
 part of an assembly, it finds the bounding size, volume, material to remove from a block that size, the smallest
 inside corner radius, the sides a tool must reach, holes (diameter, depth, through or blind, count, which side) and
 pocket or step floors (depth, area, volume). Everything arrives unconfirmed for the estimator to check, and feeds
-the plan drafter and the chat. Not recognised yet: threads (use the print), chamfers, fillets on outside edges,
-turned profiles and freeform surfaces.
+the plan drafter and the chat. It also finds countersinks (diameter, angle, which holes), straight edge chamfers
+(size, angle, total edge length), and whether the part is turned, with each turned diameter and its length; a
+turned part is marked for the drafter to put on a lathe. STEP files do not normally carry threads, so a thread is
+never read from the model: a hole whose diameter is a standard tap drill size gets a note to check the print for
+that thread, and the print callout still supplies it. Not recognised yet: chamfers on curved edges, fillets on
+outside edges, grooves and tapers on turned parts, and freeform surfaces.
 
 The engine sits behind `IStepGeometryEngine` (`src/MfgEstimator.Core/Cad/StepGeometry.cs`), so a commercial kernel
 such as CAD Exchanger can replace it. Open CASCADE runs as a separate worker process,

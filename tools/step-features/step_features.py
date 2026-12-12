@@ -8,6 +8,10 @@ Output (lengths in inches):
     "stockVolumeIn3", "removedVolumeIn3", "surfaceAreaIn2", "minInternalRadiusIn",
     "holes": [{"diameterIn", "depthIn", "through", "count", "direction": [x, y, z]}],
     "floors": [{"depthIn", "areaIn2", "count", "direction": [x, y, z]}],
+    "countersinks": [{"diameterIn", "angleDeg", "holeDiameterIn", "count", "direction": [x, y, z]}],
+    "chamfers": [{"legIn", "faceWidthIn", "lengthIn", "count"}],
+    "shape": "Milled" | "Turned" | "Turned with milled features",
+    "turned": {"axis": [x, y, z], "maxDiameterIn", "lengthIn", "diameters": [{"diameterIn", "lengthIn"}]} or null,
     "accessDirections": [[x, y, z], ...]}], "warnings": [...]}
 
 The API runs this as a separate process, so a bad file cannot take the API down with it.
@@ -23,7 +27,7 @@ from OCP.BRepBndLib import BRepBndLib
 from OCP.BRepClass3d import BRepClass3d_SolidClassifier
 from OCP.BRepGProp import BRepGProp
 from OCP.BRep import BRep_Tool
-from OCP.GeomAbs import GeomAbs_Cylinder, GeomAbs_Plane
+from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder, GeomAbs_Plane, GeomAbs_Sphere, GeomAbs_Torus
 from OCP.gp import gp_Dir, gp_Lin, gp_Pnt
 from OCP.BRepClass import BRepClass_FaceClassifier
 from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
@@ -35,7 +39,7 @@ from OCP.TDataStd import TDataStd_Name
 from OCP.collections import Sequence_TDF_Label as TDF_LabelSequence
 from OCP.TDF import TDF_Label
 from OCP.TDocStd import TDocStd_Document
-from OCP.TopAbs import TopAbs_FACE, TopAbs_IN, TopAbs_REVERSED, TopAbs_SOLID, TopAbs_VERTEX
+from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_IN, TopAbs_REVERSED, TopAbs_SOLID, TopAbs_VERTEX
 from OCP.TopExp import TopExp_Explorer
 from OCP.TopoDS import TopoDS
 from OCP.XCAFDoc import XCAFDoc_DocumentTool, XCAFDoc_ShapeTool
@@ -77,6 +81,37 @@ def vertices_of(shape):
         ex.Next()
 
 
+def canonical(d):
+    """Flips a direction so that a line has one name whichever way its axis was written."""
+    for c in (d[2], d[1], d[0]):
+        if abs(c) > ANG_TOL:
+            return d if c > 0 else (-d[0], -d[1], -d[2])
+    return d
+
+
+def axis_line(axis):
+    """An axis as (canonical direction, point on it nearest the origin, position of its own origin along it)."""
+    d = canonical(vec(axis.Direction()))
+    o = vec(axis.Location())
+    t0 = dot(o, d)
+    return d, (o[0] - t0 * d[0], o[1] - t0 * d[1], o[2] - t0 * d[2]), t0
+
+
+def same_line(a, b):
+    return (all(abs(x - y) < 1e-3 for x, y in zip(a[0], b[0]))
+            and math.dist(a[1], b[1]) < 10 * LIN_TOL)
+
+
+def longest_edge(face):
+    longest, ex = 0.0, TopExp_Explorer(face, TopAbs_EDGE)
+    while ex.More():
+        props = GProp_GProps()
+        BRepGProp.LinearProperties_s(ex.Current(), props)
+        longest = max(longest, props.Mass())
+        ex.Next()
+    return longest
+
+
 def area_of(face):
     props = GProp_GProps()
     BRepGProp.SurfaceProperties_s(face, props)
@@ -109,10 +144,42 @@ def analyze_solid(solid):
     hole_groups = []
     min_internal_radius = None
 
+    cones = []          # concave cones: countersinks and drill points
+    planes = []         # (face, normal, area)
+    revolved = []       # (line, kind, convex, radius, lo, hi, area) for every surface of revolution
+    other_area = 0.0
+
     for face in faces_of(solid):
         surface = BRepAdaptor_Surface(face, True)
         kind = surface.GetType()
         reversed_face = face.Orientation() == TopAbs_REVERSED
+        face_area = area_of(face)
+
+        if kind == GeomAbs_Cylinder:
+            line = axis_line(surface.Cylinder().Axis())
+            sign = 1.0 if dot(vec(surface.Cylinder().Axis().Direction()), line[0]) > 0 else -1.0
+            ends = sorted((line[2] + sign * surface.FirstVParameter(), line[2] + sign * surface.LastVParameter()))
+            revolved.append((line, "cylinder", not reversed_face, surface.Cylinder().Radius(), ends[0], ends[1], face_area))
+        elif kind == GeomAbs_Cone:
+            cone = surface.Cone()
+            line = axis_line(cone.Axis())
+            sign = 1.0 if dot(vec(cone.Axis().Direction()), line[0]) > 0 else -1.0
+            half = cone.SemiAngle()
+            v0, v1 = surface.FirstVParameter(), surface.LastVParameter()
+            r0, r1 = cone.RefRadius() + v0 * math.sin(half), cone.RefRadius() + v1 * math.sin(half)
+            t_a, t_b = line[2] + sign * v0 * math.cos(half), line[2] + sign * v1 * math.cos(half)
+            revolved.append((line, "cone", not reversed_face, max(abs(r0), abs(r1)), min(t_a, t_b), max(t_a, t_b), face_area))
+            if reversed_face:
+                big_t = t_a if abs(r0) > abs(r1) else t_b
+                small_t = t_b if abs(r0) > abs(r1) else t_a
+                cones.append({"line": line, "rmin": min(abs(r0), abs(r1)), "rmax": max(abs(r0), abs(r1)),
+                              "angle": abs(math.degrees(2 * half)), "opens": 1.0 if big_t > small_t else -1.0})
+        elif kind == GeomAbs_Sphere:
+            revolved.append((None, "sphere", not reversed_face, surface.Sphere().Radius(), 0, 0, face_area))
+        elif kind == GeomAbs_Torus:
+            revolved.append((axis_line(surface.Torus().Axis()), "torus", not reversed_face, surface.Torus().MajorRadius(), 0, 0, face_area))
+        elif kind != GeomAbs_Plane:
+            other_area += face_area
 
         if kind == GeomAbs_Cylinder:
             if not reversed_face:
@@ -144,6 +211,7 @@ def analyze_solid(solid):
             n = vec(surface.Plane().Axis().Direction())
             if reversed_face:
                 n = (-n[0], -n[1], -n[2])
+            planes.append((face, n, face_area))
             p = surface.Plane().Location()
             height = dot((p.X(), p.Y(), p.Z()), n)
             top = max(dot(v, n) for v in verts) if verts else height
@@ -180,6 +248,7 @@ def analyze_solid(solid):
         h = holes.setdefault(key, {"diameterIn": inches(2 * r), "depthIn": inches(g["hi"] - g["lo"]),
                                    "through": through, "count": 0, "direction": list(direction)})
         h["count"] += 1
+        g["through"], g["out"] = through, direction
         hole_groups.append(g)
 
     # A floor is a flat face a cutter can reach straight down its normal. Pocket walls fail that test
@@ -222,7 +291,84 @@ def analyze_solid(solid):
         if direction not in access:
             access.append(direction)
 
+    # Countersinks: a concave cone on a hole's axis that widens from the hole. A drill point narrows to nothing.
+    countersinks = {}
+    for c in cones:
+        for g in hole_groups:
+            if not same_line(c["line"], (g["d"], g["foot"])):
+                continue
+            if c["rmin"] >= g["r"] - 10 * LIN_TOL and c["rmax"] > g["r"] + 10 * LIN_TOL:
+                out = unit_key(tuple(c["opens"] * x for x in c["line"][0]))
+                key = (round(2 * c["rmax"], 2), round(c["angle"]), round(2 * g["r"], 3), out)
+                k = countersinks.setdefault(key, {"diameterIn": inches(2 * c["rmax"]), "angleDeg": round(c["angle"], 1),
+                                                  "holeDiameterIn": inches(2 * g["r"]), "count": 0, "direction": list(out)})
+                k["count"] += 1
+                if list(out) not in access:
+                    access.append(list(out))
+    # Edge chamfers: narrow flat strips that lie at an angle to the part's main flat faces.
+    main_normals = []
+    for _, n, a in sorted(planes, key=lambda p: -p[2]):
+        if not any(abs(abs(dot(n, m)) - 1) < 1e-3 for m in main_normals) and len(main_normals) < 3:
+            if all(abs(dot(n, m)) < 1e-3 for m in main_normals):
+                main_normals.append(n)
+    chamfers = {}
+    for face, n, a in planes:
+        if any(abs(abs(dot(n, m)) - 1) < 1e-3 for m in main_normals) or not main_normals:
+            continue
+        length = longest_edge(face)
+        if length <= 0:
+            continue
+        width = a / length
+        if width > 6.35 or width > length:           # wider than 1/4 in is an angled face, not a chamfer
+            continue
+        tilt = min(math.degrees(math.acos(min(1.0, abs(dot(n, m))))) for m in main_normals)
+        leg = width * math.cos(math.radians(tilt)) if 40 <= tilt <= 50 else None
+        key = (round(width, 1), round(tilt))
+        c = chamfers.setdefault(key, {"legIn": None if leg is None else inches(leg), "faceWidthIn": inches(width),
+                                      "angleDeg": round(tilt, 1), "lengthIn": 0.0, "count": 0})
+        c["lengthIn"] += length
+        c["count"] += 1
+    for c in chamfers.values():
+        c["lengthIn"] = inches(c["lengthIn"])
+
+    # Turned parts: most of the surface is revolved about one axis. That axis is the one carrying the largest
+    # outside cylinder.
+    shape, turned = "Milled", None
+    outside = [r for r in revolved if r[1] == "cylinder" and r[2] and r[0] is not None]
+    total_area = surf.Mass()
+    if outside and total_area > 0:
+        main = max(outside, key=lambda r: r[3])[0]
+        d = main[0]
+        on_axis = sum(r[6] for r in revolved if r[0] is not None and same_line(r[0], main))
+        on_axis += sum(a for _, n, a in planes if abs(abs(dot(n, d)) - 1) < 1e-3)
+        share = on_axis / total_area
+        if share > 0.999:
+            shape = "Turned"
+        elif share >= 0.7:
+            shape = "Turned with milled features"
+        if shape != "Milled":
+            steps = {}
+            for line, kind, convex, radius, lo, hi, _ in revolved:
+                if kind == "cylinder" and convex and same_line(line, main):
+                    k = (round(2 * radius, 3), round(lo, 2))
+                    st = steps.setdefault(k, {"diameterIn": inches(2 * radius), "lo": lo, "hi": hi})
+                    st["lo"], st["hi"] = min(st["lo"], lo), max(st["hi"], hi)
+            ts = [dot(v, d) for v in verts]
+            turned = {
+                "axis": list(unit_key(d)),
+                "maxDiameterIn": inches(2 * max(r[3] for r in outside if same_line(r[0], main))),
+                "lengthIn": inches(max(ts) - min(ts)) if ts else None,
+                "diameters": [{"diameterIn": st["diameterIn"], "lengthIn": inches(st["hi"] - st["lo"])}
+                              for st in sorted(steps.values(), key=lambda st: st["lo"])],
+            }
+            # Shoulders between diameters are turned, not milled floors.
+            floor_list = [f for f in floor_list if abs(abs(dot(f["direction"], d)) - 1) > 1e-3]
+
     return {
+        "shape": shape,
+        "turned": turned,
+        "countersinks": sorted(countersinks.values(), key=lambda k: -k["diameterIn"]),
+        "chamfers": sorted(chamfers.values(), key=lambda c: -c["lengthIn"]),
         "boundingBoxIn": [inches(s) for s in size],
         "volumeIn3": round(volume / MM_PER_IN ** 3, 4),
         "stockVolumeIn3": round(stock / MM_PER_IN ** 3, 4),

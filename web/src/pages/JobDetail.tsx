@@ -4,7 +4,7 @@ import { PartChat } from './PartChat'
 import { Actuals } from './Actuals'
 import { api, money, type CuttingRow, type Estimate, type EstimatePrice, type Feature, type JobComponent, type JobDetail, type MachineRow, type Operation, type Tool, type ToolPass } from '../api'
 
-const featureTypes = ['Hole', 'Bore', 'Thread', 'Pocket floor', 'Pocket wall', 'Slot', 'Face', 'Outside profile', 'Chamfer', '3D surface']
+const featureTypes = ['Hole', 'Bore', 'Thread', 'Pocket floor', 'Pocket wall', 'Slot', 'Face', 'Outside profile', 'Outside diameter', 'Chamfer', '3D surface']
 const passFeatureTypes = ['Any', ...featureTypes]
 const operationTypes = ['Roughing', 'Semi-finishing', 'Finishing', 'Drilling', 'Spot drilling', 'Reaming', 'Tapping', 'Thread milling', 'Chamfering']
 const holeOps = ['Drilling', 'Spot drilling', 'Reaming', 'Tapping']
@@ -146,6 +146,7 @@ function ComponentPanel({ component, estimate, price, machines, tools, materials
           <div><label>Material to remove from a block that size</label><strong>{part.stockRemovalIn3?.toFixed(2)} in3</strong></div>
           <div><label>Smallest inside corner radius</label><strong>{part.minInternalRadiusIn != null ? `${part.minInternalRadiusIn} in` : 'None found'}</strong></div>
           <div><label>Sides the tool must reach</label><strong>{part.setupDirections ?? 'None found'}</strong></div>
+          <div><label>Shape</label><strong>{part.shapeClass ?? 'Not classified'}</strong></div>
           <div><label>Measured by</label><strong>{part.geometryEngine}</strong></div>
         </div>}
         {part.modelFile && part.boundingXIn == null && <div className="msg warn">This model was read with the basic reader, so hole depths, pockets and part size were not measured.</div>}

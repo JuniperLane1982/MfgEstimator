@@ -102,7 +102,7 @@ export interface Part {
   id: number; partNumber: string; revision?: string | null; description?: string | null; material?: string | null
   stockCostEach: number; modelFile?: string | null; printFile?: string | null; features: Feature[]
   geometryEngine?: string | null; boundingXIn?: number | null; boundingYIn?: number | null; boundingZIn?: number | null
-  volumeIn3?: number | null; stockRemovalIn3?: number | null; minInternalRadiusIn?: number | null; setupDirections?: string | null
+  volumeIn3?: number | null; stockRemovalIn3?: number | null; minInternalRadiusIn?: number | null; setupDirections?: string | null; shapeClass?: string | null
 }
 export interface JobComponent {
   id: number; partId: number; part: Part; quantityPerAssembly: number; sourcing: 'Make' | 'Buy' | 'CustomerSupplied'
