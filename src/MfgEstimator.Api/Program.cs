@@ -29,6 +29,7 @@ builder.Services.AddSingleton<IFileStore, FolderFileStore>();
 builder.Services.AddSingleton<MfgEstimator.Api.Cad.OpenCascadeEngine>();
 builder.Services.AddSingleton<MfgEstimator.Api.Cad.StepGeometryService>();
 builder.Services.AddScoped<QuoteBuilder>();
+builder.Services.AddScoped<MfgEstimator.Api.Similarity.SimilarJobSearch>();
 builder.Services.AddSingleton<IQuoteExporter, PdfQuoteExporter>();
 builder.Services.AddSingleton<IQuoteExporter, ExcelQuoteExporter>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
@@ -56,6 +57,7 @@ app.MapApi();
 app.MapJobs();
 app.MapPartChat();
 app.MapLearning();
+app.MapSimilar();
 
 app.Run();
 

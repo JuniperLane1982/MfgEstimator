@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PartChat } from './PartChat'
 import { Actuals } from './Actuals'
+import { SimilarJobs } from './SimilarJobs'
 import { api, money, type CuttingRow, type Estimate, type EstimatePrice, type Feature, type JobComponent, type JobDetail, type MachineRow, type Operation, type Tool, type ToolPass } from '../api'
 
 const featureTypes = ['Hole', 'Bore', 'Thread', 'Pocket floor', 'Pocket wall', 'Slot', 'Face', 'Outside profile', 'Outside diameter', 'Chamfer', '3D surface']
@@ -268,6 +269,7 @@ function ComponentPanel({ component, estimate, price, machines, tools, materials
         </div>}
       </>}
       {canEdit && estimate && (estimate.approved || locked) && <Actuals estimate={estimate} price={price} run={run} />}
+      <SimilarJobs componentId={component.id} />
       {canEdit && <PartChat componentId={component.id} partNumber={part.partNumber} />}
     </>
   )

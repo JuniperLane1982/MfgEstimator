@@ -139,3 +139,12 @@ export interface JobDetail {
   components: { component: JobComponent; estimate: Estimate | null; price: EstimatePrice | null }[]
   quote: { includedComponents: number; excludedComponents: number; unpriced: number; subtotal: number; minimumAdjustment: number; totalPrice: number; totalHours: number }
 }
+
+export interface SimilarJob {
+  componentId: number; jobId: number; job: string; partNumber: string; material?: string | null; shape?: string | null
+  score: number; measuredScore: number; textScore?: number | null; reasons: string[]; hasActuals: boolean
+  estimateId: number; version: number; quantity: number
+  runMinutesPerPart: number; setupMinutes: number; unitPrice: number; fullyPriced: boolean
+  actualOverPlanned?: number | null; note?: string | null
+}
+export interface SimilarJobs { method: string; warning?: string | null; compared: number; jobs: SimilarJob[] }

@@ -24,7 +24,8 @@ public class PartChatMessage
 
 public record PartChatInput(
     Assembly Job, Component Component, Estimate? Estimate, EstimatePrice? Price,
-    ShopRates Shop, IReadOnlyList<Machine> Machines, IReadOnlyList<Tool> Tools, IReadOnlyList<CuttingData> CuttingData);
+    ShopRates Shop, IReadOnlyList<Machine> Machines, IReadOnlyList<Tool> Tools, IReadOnlyList<CuttingData> CuttingData,
+    IReadOnlyList<string>? SimilarJobs = null);
 
 /// <summary>
 /// Answers any question about one component (setup, tools, feeds and speeds, pricing, alternatives) with
@@ -46,7 +47,9 @@ public class PartChat(IChatClient chat)
         You are a senior CNC manufacturing engineer and estimator helping a shop's estimator with one part.
         The user message that starts with PART CONTEXT holds the facts: the part and its features, the current
         routing with per-tool times and costs computed by the shop's software, the shop's machines with hourly
-        rates, the tool library and its cutting data for this material.
+        rates, the tool library and its cutting data for this material. When the shop has quoted or made parts
+        like this one, similarEarlierParts lists them with their planned times and, where the job ran, the
+        actual times. Use them as evidence, and say which earlier part you are drawing on.
 
         Rules:
         - Answer any question about this part: machine choice, setups and workholding, tool selection, feeds and
@@ -134,6 +137,7 @@ public class PartChat(IChatClient chat)
                     fullyPriced = i.Price.Complete, i.Price.Warnings,
                 },
             },
+            similarEarlierParts = i.SimilarJobs is { Count: > 0 } ? i.SimilarJobs : null,
             routingStatus = i.Estimate is null ? "No routing has been made for this component yet." : null,
             shop = new
             {
