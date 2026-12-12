@@ -51,6 +51,8 @@ public class Part
     public decimal? MinInternalRadiusIn { get; set; }
     /// <summary>Sides the tool has to reach, for example "+Z, -X". A guide to the number of setups.</summary>
     public string? SetupDirections { get; set; }
+    /// <summary>"Milled", "Turned" or "Turned with milled features", with the turned size when there is one.</summary>
+    public string? ShapeClass { get; set; }
     public List<Feature> Features { get; set; } = [];
 }
 

@@ -614,6 +614,10 @@ namespace MfgEstimator.Api.Data.Migrations.Sqlite
                         .HasMaxLength(400)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ShapeClass")
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
                     b.Property<decimal>("StockCostEach")
                         .HasPrecision(18, 4)
                         .HasColumnType("TEXT");

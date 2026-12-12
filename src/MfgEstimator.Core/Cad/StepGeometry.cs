@@ -8,11 +8,22 @@ public record HoleGeometry(decimal DiameterIn, decimal? DepthIn, bool? Through, 
 /// <summary>A flat face a cutter reaches from above, with the part rising beside it: a pocket floor or a step.</summary>
 public record FloorGeometry(decimal DepthIn, decimal AreaIn2, int Count, decimal[]? Direction);
 
+/// <summary>A countersink, or a chamfer on the mouth of a hole.</summary>
+public record CountersinkGeometry(decimal DiameterIn, decimal AngleDeg, decimal HoleDiameterIn, int Count, decimal[]? Direction);
+
+/// <summary>Edge chamfers of one size. LegIn is set for 45 degree chamfers.</summary>
+public record ChamferGeometry(decimal? LegIn, decimal FaceWidthIn, decimal AngleDeg, decimal LengthIn, int Count);
+
+public record TurnedStep(decimal DiameterIn, decimal LengthIn);
+public record TurnedGeometry(decimal[]? Axis, decimal MaxDiameterIn, decimal? LengthIn, List<TurnedStep>? Diameters);
+
 public record PartGeometry(
     string Name, int Instances,
     decimal[]? BoundingBoxIn = null, decimal? VolumeIn3 = null, decimal? StockVolumeIn3 = null,
     decimal? RemovedVolumeIn3 = null, decimal? SurfaceAreaIn2 = null, decimal? MinInternalRadiusIn = null,
-    List<HoleGeometry>? Holes = null, List<FloorGeometry>? Floors = null, List<decimal[]>? AccessDirections = null);
+    List<HoleGeometry>? Holes = null, List<FloorGeometry>? Floors = null, List<decimal[]>? AccessDirections = null,
+    string? Shape = null, TurnedGeometry? Turned = null,
+    List<CountersinkGeometry>? Countersinks = null, List<ChamferGeometry>? Chamfers = null);
 
 public record StepGeometry(string Engine, List<PartGeometry> Parts, List<string> Warnings);
 
@@ -70,6 +81,9 @@ public static class GeometryFeatures
         part.VolumeIn3 = g.VolumeIn3;
         part.StockRemovalIn3 = g.RemovedVolumeIn3;
         part.MinInternalRadiusIn = g.MinInternalRadiusIn;
+        part.ShapeClass = g.Turned is { } t
+            ? $"{g.Shape}: {t.MaxDiameterIn:0.###} dia x {t.LengthIn:0.###} long, about {DirectionName(t.Axis).TrimStart('+', '-')}"
+            : g.Shape;
         string setups = SetupDirections(g);
         part.SetupDirections = setups.Length == 0 ? null : setups;
     }
@@ -82,13 +96,15 @@ public static class GeometryFeatures
         {
             bool measured = h.Through is not null;
             string from = DirectionName(h.Direction);
+            var taps = ThreadHints.ForTapDrill(h.DiameterIn);
             features.Add(new Feature
             {
                 Type = "Hole", DiameterIn = h.DiameterIn, DepthIn = h.DepthIn, Count = Math.Max(h.Count, 1),
                 Through = h.Through, Direction = from.Length == 0 ? null : from,
                 Source = "Model", Confirmed = false,
                 ReviewFlag = measured
-                    ? $"Measured from the model: {(h.Through == true ? "through hole" : "blind hole")}{(from.Length > 0 ? $" from {from}" : "")}. Confirm"
+                    ? $"Measured from the model: {(h.Through == true ? "through hole" : "blind hole")}{(from.Length > 0 ? $" from {from}" : "")}." +
+                      (taps.Count > 0 ? $" The diameter is the tap drill for {string.Join(" or ", taps)}: check the print for a thread." : "") + " Confirm"
                     : "Cylindrical face from the model: confirm hole, bore or boss, and the count",
             });
         }
@@ -106,6 +122,51 @@ public static class GeometryFeatures
                              $"{(f.Count > 1 ? $", {f.Count} faces" : "")}. Volume is area times depth. Confirm",
             });
         }
+        foreach (var c in g.Countersinks ?? [])
+        {
+            string from = DirectionName(c.Direction);
+            features.Add(new Feature
+            {
+                Type = "Chamfer", DiameterIn = c.DiameterIn, Count = Math.Max(c.Count, 1),
+                Direction = from.Length == 0 ? null : from, Source = "Model", Confirmed = false,
+                ReviewFlag = $"Measured from the model: {c.AngleDeg:0.#} degree countersink to {c.DiameterIn:0.###} dia on the {c.HoleDiameterIn:0.###} holes. Confirm",
+            });
+        }
+        foreach (var c in g.Chamfers ?? [])
+            features.Add(new Feature
+            {
+                Type = "Chamfer", DepthIn = c.LegIn ?? c.FaceWidthIn, Count = Math.Max(c.Count, 1),
+                AreaIn2 = Math.Round(c.FaceWidthIn * c.LengthIn, 4), Source = "Model", Confirmed = false,
+                ReviewFlag = $"Measured from the model: edge chamfer, " +
+                             (c.LegIn is { } leg ? $"{leg:0.###} x 45 degrees" : $"{c.FaceWidthIn:0.###} wide at {c.AngleDeg:0.#} degrees") +
+                             $", {c.LengthIn:0.##} in of edge in total. Confirm",
+            });
+        foreach (var d in g.Turned?.Diameters ?? [])
+            features.Add(new Feature
+            {
+                Type = "Outside diameter", DiameterIn = d.DiameterIn, DepthIn = d.LengthIn, Count = 1,
+                AreaIn2 = Math.Round((decimal)Math.PI * d.DiameterIn * d.LengthIn, 4), Source = "Model", Confirmed = false,
+                ReviewFlag = $"Measured from the model: turned diameter {d.DiameterIn:0.###} for {d.LengthIn:0.###} in. Confirm",
+            });
         return features;
     }
+}
+
+/// <summary>Threads are rarely modelled in STEP, but a hole at a tap drill size is a strong hint of one.</summary>
+public static class ThreadHints
+{
+    public const decimal ToleranceIn = 0.0015m;
+
+    // Standard tap drills for about 75 percent thread.
+    private static readonly (string Thread, decimal DrillIn)[] TapDrills =
+    [
+        ("#4-40 UNC", 0.0890m), ("#6-32 UNC", 0.1065m), ("#8-32 UNC", 0.1360m), ("#10-24 UNC", 0.1495m), ("#10-32 UNF", 0.1590m),
+        ("1/4-20 UNC", 0.2010m), ("1/4-28 UNF", 0.2130m), ("5/16-18 UNC", 0.2570m), ("5/16-24 UNF", 0.2720m),
+        ("3/8-16 UNC", 0.3125m), ("3/8-24 UNF", 0.3320m), ("7/16-14 UNC", 0.3680m), ("1/2-13 UNC", 0.4219m), ("1/2-20 UNF", 0.4531m),
+        ("M3x0.5", 2.5m / 25.4m), ("M4x0.7", 3.3m / 25.4m), ("M5x0.8", 4.2m / 25.4m), ("M6x1.0", 5.0m / 25.4m),
+        ("M8x1.25", 6.8m / 25.4m), ("M10x1.5", 8.5m / 25.4m), ("M12x1.75", 10.2m / 25.4m),
+    ];
+
+    public static List<string> ForTapDrill(decimal diameterIn) =>
+        TapDrills.Where(t => Math.Abs(t.DrillIn - diameterIn) <= ToleranceIn).Select(t => t.Thread).ToList();
 }

@@ -459,3 +459,44 @@ public class GeometryFeatureTests
         finally { File.Delete(path); }
     }
 }
+
+public class MoreGeometryTests
+{
+    [Theory]
+    [InlineData(0.201, "1/4-20 UNC")]
+    [InlineData(0.1969, "M6x1.0")]
+    [InlineData(0.159, "#10-32 UNF")]
+    public void Tap_drill_sizes_hint_at_threads(double dia, string thread) =>
+        Assert.Contains(thread, MfgEstimator.Core.Cad.ThreadHints.ForTapDrill((decimal)dia));
+
+    [Fact]
+    public void Ordinary_hole_sizes_give_no_thread_hint() =>
+        Assert.Empty(MfgEstimator.Core.Cad.ThreadHints.ForTapDrill(0.5m));
+
+    [Fact]
+    public void Countersinks_chamfers_and_tap_drill_holes_become_features()
+    {
+        var g = new MfgEstimator.Core.Cad.PartGeometry("Cover", 1, Shape: "Milled",
+            Holes: [new(0.201m, 0.4m, true, 2, [0m, 0m, 1m])],
+            Countersinks: [new(0.4m, 90m, 0.201m, 2, [0m, 0m, 1m])],
+            Chamfers: [new(0.0296m, 0.0418m, 45m, 10m, 4)]);
+        var f = MfgEstimator.Core.Cad.GeometryFeatures.ToFeatures(g);
+        Assert.Contains("tap drill for 1/4-20 UNC", f[0].ReviewFlag);
+        Assert.Equal("Hole", f[0].Type);                                  // a hint only; the type is not changed
+        Assert.Equal(("Chamfer", 0.4m, 2, "+Z"), (f[1].Type, f[1].DiameterIn, f[1].Count, f[1].Direction));
+        Assert.Contains("90 degree countersink to 0.4 dia on the 0.201 holes", f[1].ReviewFlag);
+        Assert.Contains("0.03 x 45 degrees, 10 in of edge", f[2].ReviewFlag);
+    }
+
+    [Fact]
+    public void Turned_part_gets_a_shape_and_its_diameters()
+    {
+        var g = new MfgEstimator.Core.Cad.PartGeometry("Shaft", 1, Shape: "Turned",
+            Turned: new([0m, 0m, 1m], 1m, 3.5m, [new(1m, 2m), new(0.75m, 1m)]));
+        var part = new Part();
+        MfgEstimator.Core.Cad.GeometryFeatures.ApplyTo(part, g, "Open CASCADE");
+        Assert.Equal("Turned: 1 dia x 3.5 long, about Z", part.ShapeClass);
+        var f = MfgEstimator.Core.Cad.GeometryFeatures.ToFeatures(g);
+        Assert.Equal([("Outside diameter", 1m, 2m), ("Outside diameter", 0.75m, 1m)], f.Select(x => (x.Type, x.DiameterIn!.Value, x.DepthIn!.Value)));
+    }
+}
