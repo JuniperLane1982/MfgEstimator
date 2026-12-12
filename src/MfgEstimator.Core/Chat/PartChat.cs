@@ -101,11 +101,15 @@ public class PartChat(IChatClient chat)
                 sourcing = i.Component.Sourcing,
                 i.Component.IncludedInQuote, i.Component.ExclusionReason,
                 hasSolidModel = part.ModelFile is not null, hasPrint = part.PrintFile is not null,
+                measuredBy = part.GeometryEngine,
+                sizeIn = part.BoundingXIn is null ? null : new[] { part.BoundingXIn, part.BoundingYIn, part.BoundingZIn },
+                part.VolumeIn3, materialToRemoveFromABlockIn3 = part.StockRemovalIn3,
+                smallestInsideCornerRadiusIn = part.MinInternalRadiusIn, sidesTheToolMustReach = part.SetupDirections,
             },
             features = part.Features.Select(f => new
             {
                 f.Type, f.DiameterIn, f.DepthIn, f.VolumeIn3, f.AreaIn2, f.Count, f.Tolerance, f.GdtCallout,
-                f.ThreadCallout, f.Finish, f.Source, f.Confirmed, f.ReviewFlag,
+                f.ThreadCallout, f.Finish, f.Through, toolComesFrom = f.Direction, f.Source, f.Confirmed, f.ReviewFlag,
             }),
             routing = i.Estimate is null || i.Price is null ? null : new
             {

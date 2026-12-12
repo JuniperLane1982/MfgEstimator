@@ -327,6 +327,10 @@ namespace MfgEstimator.Api.Data.Migrations.Sqlite
                         .HasPrecision(18, 4)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Direction")
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Finish")
                         .HasMaxLength(400)
                         .HasColumnType("TEXT");
@@ -350,6 +354,9 @@ namespace MfgEstimator.Api.Data.Migrations.Sqlite
                     b.Property<string>("ThreadCallout")
                         .HasMaxLength(400)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool?>("Through")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Tolerance")
                         .HasMaxLength(400)
@@ -558,12 +565,32 @@ namespace MfgEstimator.Api.Data.Migrations.Sqlite
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<decimal?>("BoundingXIn")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("BoundingYIn")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("BoundingZIn")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Description")
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("GeometryEngine")
                         .HasMaxLength(400)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Material")
                         .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("MinInternalRadiusIn")
+                        .HasPrecision(18, 4)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ModelFile")
@@ -583,7 +610,19 @@ namespace MfgEstimator.Api.Data.Migrations.Sqlite
                         .HasMaxLength(400)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SetupDirections")
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
                     b.Property<decimal>("StockCostEach")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("StockRemovalIn3")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("VolumeIn3")
                         .HasPrecision(18, 4)
                         .HasColumnType("TEXT");
 

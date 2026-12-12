@@ -44,6 +44,8 @@ public class LlmPlanDrafter(IChatClient chat, string providerName, string? model
         You are a CNC process planner. Given a part's features, the shop's machines and its tool library,
         draft a routing. Use only machine codes and tool codes from the lists provided.
         Do not estimate time or cost; the shop's software computes those.
+        Plan one setup for each side the tool must reach unless a machine with more axes covers several.
+        Keep cutters for pockets no larger than twice the smallest inside corner radius.
         similarJobs lists finished jobs in the same material with planned and measured times; prefer what worked there.
         Reply with JSON only, in this shape:
         {"operations":[{"setupNumber":1,"machineCode":"","description":"","setupMinutes":0,
@@ -56,7 +58,15 @@ public class LlmPlanDrafter(IChatClient chat, string providerName, string? model
     {
         var user = JsonSerializer.Serialize(new
         {
-            part = new { request.Part.PartNumber, request.Part.Material, request.Part.Features },
+            part = new
+            {
+                request.Part.PartNumber, request.Part.Material,
+                sizeIn = request.Part.BoundingXIn is null ? null : new[] { request.Part.BoundingXIn, request.Part.BoundingYIn, request.Part.BoundingZIn },
+                request.Part.VolumeIn3, materialToRemoveFromABlockIn3 = request.Part.StockRemovalIn3,
+                smallestInsideCornerRadiusIn = request.Part.MinInternalRadiusIn,
+                sidesTheToolMustReach = request.Part.SetupDirections,
+                request.Part.Features,
+            },
             request.Quantity,
             machines = request.Machines.Where(m => m.Active).Select(m => new
             {

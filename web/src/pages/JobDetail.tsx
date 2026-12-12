@@ -140,6 +140,15 @@ function ComponentPanel({ component, estimate, price, machines, tools, materials
           <div><label htmlFor="stock">Stock cost per part ($)</label><input id="stock" type="number" min="0" step="any" value={part.stockCostEach} disabled={!canEdit} onChange={e => setPart({ ...part, stockCostEach: Number(e.target.value) })} /></div>
         </div>
         <p className="lead" style={{ marginTop: 12 }}>Files: {part.modelFile ? 'solid model' : 'no solid model'}, {part.printFile ? 'print' : 'no print'}</p>
+        {part.boundingXIn != null && <div className="grid" style={{ marginBottom: 12 }}>
+          <div><label>Size from the model (in)</label><strong>{part.boundingXIn} x {part.boundingYIn} x {part.boundingZIn}</strong></div>
+          <div><label>Part volume</label><strong>{part.volumeIn3?.toFixed(2)} in3</strong></div>
+          <div><label>Material to remove from a block that size</label><strong>{part.stockRemovalIn3?.toFixed(2)} in3</strong></div>
+          <div><label>Smallest inside corner radius</label><strong>{part.minInternalRadiusIn != null ? `${part.minInternalRadiusIn} in` : 'None found'}</strong></div>
+          <div><label>Sides the tool must reach</label><strong>{part.setupDirections ?? 'None found'}</strong></div>
+          <div><label>Measured by</label><strong>{part.geometryEngine}</strong></div>
+        </div>}
+        {part.modelFile && part.boundingXIn == null && <div className="msg warn">This model was read with the basic reader, so hole depths, pockets and part size were not measured.</div>}
         {canEdit && <div className="row">
           <button className="primary" onClick={() => run(() => api.put(`/parts/${part.id}`, part), 'Part details saved.')}>Save part details</button>
           {part.printFile && <button onClick={() => run(() => api.post<PrintMatch>(`/parts/${part.id}/read-print`, {}), printSummary)}>Read print with AI</button>}
@@ -148,18 +157,20 @@ function ComponentPanel({ component, estimate, price, machines, tools, materials
 
       <h2>Features</h2>
       <table>
-        <thead><tr><th>Type</th><th>Dia (in)</th><th>Depth (in)</th><th>Count</th><th>Tolerance</th><th>GD&amp;T</th><th>Thread</th><th>Source</th><th>Confirmed</th><th></th></tr></thead>
+        <thead><tr><th>Type</th><th>Dia (in)</th><th>Depth (in)</th><th>Area (in2)</th><th>Count</th><th>Reach</th><th>Tolerance</th><th>GD&amp;T</th><th>Thread</th><th>Source</th><th>Confirmed</th><th></th></tr></thead>
         <tbody>
-          {features.length === 0 && <tr><td colSpan={10}>No features yet. Add them, or read the print with AI.</td></tr>}
+          {features.length === 0 && <tr><td colSpan={12}>No features yet. Add them, or read the print with AI.</td></tr>}
           {features.map((f, i) => (
             <tr key={i} title={f.reviewFlag ?? undefined}>
               <td><select aria-label="Feature type" value={f.type} onChange={e => setFeature(i, { type: e.target.value })}>{featureTypes.map(t => <option key={t}>{t}</option>)}</select></td>
               <td><input aria-label="Diameter" type="number" step="any" style={{ width: 90 }} value={f.diameterIn ?? ''} onChange={e => setFeature(i, { diameterIn: num(e.target.value) })} /></td>
               <td><input aria-label="Depth" type="number" step="any" style={{ width: 90 }} value={f.depthIn ?? ''} onChange={e => setFeature(i, { depthIn: num(e.target.value) })} /></td>
+              <td><input aria-label="Area" type="number" step="any" style={{ width: 80 }} value={f.areaIn2 ?? ''} onChange={e => setFeature(i, { areaIn2: num(e.target.value) })} /></td>
               <td><input aria-label="Count" type="number" min="1" style={{ width: 70 }} value={f.count} onChange={e => setFeature(i, { count: Number(e.target.value) })} /></td>
-              <td><input aria-label="Tolerance" style={{ width: 130 }} value={f.tolerance ?? ''} onChange={e => setFeature(i, { tolerance: e.target.value })} /></td>
-              <td><input aria-label="GD&T callout" style={{ width: 130 }} value={f.gdtCallout ?? ''} onChange={e => setFeature(i, { gdtCallout: e.target.value })} /></td>
-              <td><input aria-label="Thread callout" style={{ width: 130 }} value={f.threadCallout ?? ''} onChange={e => setFeature(i, { threadCallout: e.target.value })} /></td>
+              <td>{[f.through == null ? '' : f.through ? 'Through' : 'Blind', f.direction ?? ''].filter(Boolean).join(', ')}</td>
+              <td><input aria-label="Tolerance" style={{ width: 110 }} value={f.tolerance ?? ''} onChange={e => setFeature(i, { tolerance: e.target.value })} /></td>
+              <td><input aria-label="GD&T callout" style={{ width: 110 }} value={f.gdtCallout ?? ''} onChange={e => setFeature(i, { gdtCallout: e.target.value })} /></td>
+              <td><input aria-label="Thread callout" style={{ width: 110 }} value={f.threadCallout ?? ''} onChange={e => setFeature(i, { threadCallout: e.target.value })} /></td>
               <td>{f.source}{f.reviewFlag && <> <span className="tag dummy">Review</span><div className="flag">{f.reviewFlag}</div></>}</td>
               <td><input type="checkbox" aria-label="Confirmed" checked={f.confirmed} onChange={e => setFeature(i, { confirmed: e.target.checked, reviewFlag: e.target.checked ? null : f.reviewFlag })} /></td>
               <td><button onClick={() => setFeatures(fs => fs.filter((_, j) => j !== i))}>Remove</button></td>

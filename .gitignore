@@ -487,3 +487,7 @@ $RECYCLE.BIN/
 node_modules/
 dist/
 uploads/
+
+# Python environment for the Open CASCADE worker
+.venv/
+__pycache__/

@@ -38,6 +38,19 @@ public class Part
     public decimal StockCostEach { get; set; }
     public string? ModelFile { get; set; }
     public string? PrintFile { get; set; }
+    /// <summary>Which engine measured the solid model, when one did.</summary>
+    public string? GeometryEngine { get; set; }
+    /// <summary>Smallest box around the part, inches.</summary>
+    public decimal? BoundingXIn { get; set; }
+    public decimal? BoundingYIn { get; set; }
+    public decimal? BoundingZIn { get; set; }
+    public decimal? VolumeIn3 { get; set; }
+    /// <summary>Bounding box volume minus part volume: the most a block of stock that size would lose.</summary>
+    public decimal? StockRemovalIn3 { get; set; }
+    /// <summary>Smallest inside corner radius. It limits the cutter diameter.</summary>
+    public decimal? MinInternalRadiusIn { get; set; }
+    /// <summary>Sides the tool has to reach, for example "+Z, -X". A guide to the number of setups.</summary>
+    public string? SetupDirections { get; set; }
     public List<Feature> Features { get; set; } = [];
 }
 
@@ -58,6 +71,10 @@ public class Feature
     public string? GdtCallout { get; set; }
     public string? ThreadCallout { get; set; }
     public string? Finish { get; set; }
+    /// <summary>True for a through hole, false for a blind one, null when not measured.</summary>
+    public bool? Through { get; set; }
+    /// <summary>Side the tool comes in from, for example "+Z".</summary>
+    public string? Direction { get; set; }
     /// <summary>Model, Print, or Both.</summary>
     public string Source { get; set; } = "Model";
     public bool Confirmed { get; set; }

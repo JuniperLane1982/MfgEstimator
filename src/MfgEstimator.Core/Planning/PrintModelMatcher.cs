@@ -110,7 +110,7 @@ public static partial class PrintModelMatcher
         }
         if (printCount != f.Count)
         {
-            issues.Add($"the print calls out {printCount} and the model shows {f.Count} cylindrical faces; using the print count");
+            issues.Add($"the print calls out {printCount} and the model shows {f.Count}; using the print count");
             f.Count = printCount;
         }
 
