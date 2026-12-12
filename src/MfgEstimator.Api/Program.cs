@@ -14,12 +14,11 @@ var dbProvider = builder.Configuration["Database:Provider"] ?? "SqlServer";
 var connectionString = builder.Configuration["Database:ConnectionString"];
 if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException("Database:ConnectionString is not configured.");
-builder.Services.AddDbContext<AppDbContext>(o =>
-{
-    if (dbProvider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase)) o.UseSqlite(connectionString);
-    else if (dbProvider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase)) o.UseSqlServer(connectionString);
-    else throw new InvalidOperationException($"Database:Provider '{dbProvider}' is not supported.");
-});
+if (dbProvider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase))
+    builder.Services.AddDbContext<AppDbContext, SqliteDbContext>(o => o.UseSqlite(connectionString));
+else if (dbProvider.Equals("SqlServer", StringComparison.OrdinalIgnoreCase))
+    builder.Services.AddDbContext<AppDbContext, SqlServerDbContext>(o => o.UseSqlServer(connectionString));
+else throw new InvalidOperationException($"Database:Provider '{dbProvider}' is not supported.");
 
 builder.AddAppAuth();
 builder.Services.AddSingleton<IChatClientFactory, ChatClientFactory>();
