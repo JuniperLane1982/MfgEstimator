@@ -157,7 +157,8 @@ public static class JobEndpoints
             }
         });
 
-        edit.MapPost("/components/{id:int}/estimates/draft", async (int id, AppDbContext db, PlanDrafterFactory drafters, IToolLibrarySource toolSource) =>
+        edit.MapPost("/components/{id:int}/estimates/draft", async (int id, AppDbContext db, PlanDrafterFactory drafters, IToolLibrarySource toolSource,
+            MfgEstimator.Api.Similarity.SimilarJobSearch similar) =>
         {
             var c = await db.Components.Include(x => x.Part).ThenInclude(p => p.Features).FirstOrDefaultAsync(x => x.Id == id);
             if (c is null) return Results.NotFound();
@@ -169,7 +170,7 @@ public static class JobEndpoints
             {
                 var drafter = await drafters.CreateAsync(job.ControlledData);
                 draft = await drafter.DraftAsync(new PlanRequest(c.Part, job.Quantity * c.QuantityPerAssembly, ctx.Machines, ctx.Tools,
-                    await LearningEndpoints.SimilarJobNotesAsync(db, c.Part.Material)));
+                    await similar.NotesAsync(id, PipelineStep.PlanDrafter, finishedOnly: true)));
             }
             catch (Exception ex)
             {

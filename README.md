@@ -56,8 +56,18 @@ operation, minutes per part per tool pass, quantity made, a note). Saving them l
 actuals the app learns a correction factor per tool, material, operation and feature type (median of actual over
 calculated, used from 3 measurements, kept between 0.5 and 3, most specific match wins). New routings start with the
 learned factors, "Apply learned times" updates an existing one, and the Learning page shows the factors and quoted
-versus actual accuracy. Finished jobs in the same material are also passed to the plan drafter as examples. The
-similarity search over past jobs with embeddings is not built yet.
+versus actual accuracy. The most similar finished parts are also passed to the plan drafter as examples.
+
+Similar earlier parts: the job page lists earlier parts like the one being quoted, taken from components with an
+approved estimate or actual times, with why they match, what they were quoted at and how they ran. The match always
+compares material, shape, size and features, which needs no AI model. When an Embedding model is chosen under AI
+settings, a description of each part (never the part number, job or customer) is embedded once, stored in the
+`PartEmbeddings` table and blended in at a quarter of the score. Vectors are stored as bytes and compared in the
+API, which works on SQLite and SQL Server alike and is fast enough for a few thousand parts; SQL Server 2025's
+native vector search can replace it if the history grows past that. Parts of controlled jobs are only sent to a
+provider approved for controlled data, and are left out of the examples given to an unapproved drafter or chat
+model. Not yet checked: any real embedding model, and whether the ranking matches an estimator's judgement on real
+job history. The weights in `PartSimilarity` are first guesses to tune once SyteLine jobs are loaded.
 
 STEP feature recognition: uploading a solid model measures it with Open CASCADE. For every part, including each
 part of an assembly, it finds the bounding size, volume, material to remove from a block that size, the smallest

@@ -42,26 +42,7 @@ public static class LearningEndpoints
     public static async Task<CalibrationModel> LoadModelAsync(AppDbContext db, CancellationToken ct = default) =>
         CalibrationModel.Learn(Observations(await FinishedAsync(db, ct)));
 
-    /// <summary>Short notes on finished jobs in the same material, for the plan drafter to learn from.</summary>
-    public static async Task<List<string>> SimilarJobNotesAsync(AppDbContext db, string? material, int max = 5, CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(material)) return [];
-        return (await FinishedAsync(db, ct))
-            .Where(f => string.Equals(f.Material, material, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(f => f.Estimate.ActualsRecordedAtUtc).Take(max)
-            .Select(f => $"{f.PartNumber} in {f.Material}, quantity {f.Estimate.ActualQuantity ?? f.Estimate.Quantity}: " +
-                string.Join("; ", f.Estimate.Operations.OrderBy(o => o.Sequence).Select(o =>
-                    $"op {o.Sequence} on {o.MachineCode} ({o.Description}), setup planned {o.SetupMinutes:0.#} min" +
-                    (o.ActualSetupMinutes is { } s ? $" actual {s:0.#} min" : "") + ", tools " +
-                    string.Join(", ", o.ToolPasses.OrderBy(p => p.Sequence).Select(p =>
-                        $"{p.ToolCode} {p.OperationType} {p.FeatureType} planned {Planned(p):0.##} min" +
-                        (p.ActualMinutes is { } a ? $" actual {a:0.##} min" : ""))))) +
-                (string.IsNullOrWhiteSpace(f.Estimate.ActualsNote) ? "" : $". Shop note: {f.Estimate.ActualsNote}"))
-            .ToList();
-    }
-
-    private static decimal Planned(ToolPass p) =>
-        (p.EstimatedCutMinutes + p.EstimatedNonCutMinutes) * (p.CalibrationFactor > 0 ? p.CalibrationFactor : 1m);
+    private static decimal Planned(ToolPass p) => Similarity.SimilarJobSearch.Planned(p);
 
     public static void MapLearning(this WebApplication app)
     {

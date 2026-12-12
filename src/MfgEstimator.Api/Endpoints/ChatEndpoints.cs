@@ -25,7 +25,7 @@ public static class ChatEndpoints
                 : Results.NotFound());
 
         chat.MapPost("", async (int id, Question input, AppDbContext db, IChatClientFactory clients,
-            IToolLibrarySource toolSource, ClaimsPrincipal user, CancellationToken ct) =>
+            IToolLibrarySource toolSource, MfgEstimator.Api.Similarity.SimilarJobSearch similar, ClaimsPrincipal user, CancellationToken ct) =>
         {
             string question = input.Text?.Trim() ?? "";
             if (question.Length == 0) return Results.BadRequest(new { error = "Type a question first." });
@@ -57,7 +57,7 @@ public static class ChatEndpoints
             {
                 answer = await new PartChat(clients.Create(provider.Key, setting.Model)).AskAsync(
                     new PartChatInput(job, component, estimate, estimate is null ? null : ctx.Price(estimate, component.Part),
-                        ctx.Shop, ctx.Machines, ctx.Tools, ctx.CuttingData),
+                        ctx.Shop, ctx.Machines, ctx.Tools, ctx.CuttingData, await similar.NotesAsync(id, PipelineStep.Chat, finishedOnly: false, ct: ct)),
                     history, question, (float)setting.Temperature, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

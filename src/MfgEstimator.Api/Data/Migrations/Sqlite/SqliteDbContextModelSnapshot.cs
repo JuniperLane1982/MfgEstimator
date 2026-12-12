@@ -838,6 +838,40 @@ namespace MfgEstimator.Api.Data.Migrations.Sqlite
                     b.ToTable("ToolPasses");
                 });
 
+            modelBuilder.Entity("MfgEstimator.Core.Similarity.PartEmbedding", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PartId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TextHash")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Vector")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PartId")
+                        .IsUnique();
+
+                    b.ToTable("PartEmbeddings");
+                });
+
             modelBuilder.Entity("MfgEstimator.Core.Chat.PartChatMessage", b =>
                 {
                     b.HasOne("MfgEstimator.Core.Domain.Component", null)
@@ -887,6 +921,15 @@ namespace MfgEstimator.Api.Data.Migrations.Sqlite
                     b.HasOne("MfgEstimator.Core.Domain.Operation", null)
                         .WithMany("ToolPasses")
                         .HasForeignKey("OperationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MfgEstimator.Core.Similarity.PartEmbedding", b =>
+                {
+                    b.HasOne("MfgEstimator.Core.Domain.Part", null)
+                        .WithMany()
+                        .HasForeignKey("PartId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

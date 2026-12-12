@@ -25,6 +25,7 @@ public abstract class AppDbContext(DbContextOptions options) : DbContext(options
     public DbSet<Operation> Operations => Set<Operation>();
     public DbSet<ToolPass> ToolPasses => Set<ToolPass>();
     public DbSet<MfgEstimator.Core.Chat.PartChatMessage> PartChatMessages => Set<MfgEstimator.Core.Chat.PartChatMessage>();
+    public DbSet<MfgEstimator.Core.Similarity.PartEmbedding> PartEmbeddings => Set<MfgEstimator.Core.Similarity.PartEmbedding>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -40,6 +41,11 @@ public abstract class AppDbContext(DbContextOptions options) : DbContext(options
             e.Property(x => x.Text).HasMaxLength(int.MaxValue);
             e.HasIndex(x => x.ComponentId);
             e.HasOne<Component>().WithMany().HasForeignKey(x => x.ComponentId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<MfgEstimator.Core.Similarity.PartEmbedding>(e =>
+        {
+            e.HasIndex(x => x.PartId).IsUnique();
+            e.HasOne<Part>().WithMany().HasForeignKey(x => x.PartId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 
