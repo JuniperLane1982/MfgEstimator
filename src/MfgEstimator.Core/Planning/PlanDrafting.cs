@@ -47,7 +47,7 @@ public class LlmPlanDrafter(IChatClient chat, string providerName, string? model
         Put a part whose shape is Turned on a lathe when the shop has one.
         Plan one setup for each side the tool must reach unless a machine with more axes covers several.
         Keep cutters for pockets no larger than twice the smallest inside corner radius.
-        similarJobs lists finished jobs in the same material with planned and measured times; prefer what worked there.
+        similarJobs lists the most similar parts this shop has already made, with planned and measured times; prefer what worked there.
         Reply with JSON only, in this shape:
         {"operations":[{"setupNumber":1,"machineCode":"","description":"","setupMinutes":0,
           "toolPasses":[{"toolCode":"","operationType":"Roughing|Finishing|Drilling|Reaming|Tapping|Chamfering|Spot drilling",

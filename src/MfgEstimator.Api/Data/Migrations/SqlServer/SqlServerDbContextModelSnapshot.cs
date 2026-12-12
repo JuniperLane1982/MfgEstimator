@@ -867,6 +867,42 @@ namespace MfgEstimator.Api.Data.Migrations.SqlServer
                     b.ToTable("ToolPasses");
                 });
 
+            modelBuilder.Entity("MfgEstimator.Core.Similarity.PartEmbedding", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<int>("PartId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TextHash")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<byte[]>("Vector")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PartId")
+                        .IsUnique();
+
+                    b.ToTable("PartEmbeddings");
+                });
+
             modelBuilder.Entity("MfgEstimator.Core.Chat.PartChatMessage", b =>
                 {
                     b.HasOne("MfgEstimator.Core.Domain.Component", null)
@@ -916,6 +952,15 @@ namespace MfgEstimator.Api.Data.Migrations.SqlServer
                     b.HasOne("MfgEstimator.Core.Domain.Operation", null)
                         .WithMany("ToolPasses")
                         .HasForeignKey("OperationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MfgEstimator.Core.Similarity.PartEmbedding", b =>
+                {
+                    b.HasOne("MfgEstimator.Core.Domain.Part", null)
+                        .WithMany()
+                        .HasForeignKey("PartId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

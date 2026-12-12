@@ -26,6 +26,7 @@ public interface IChatClientFactory
 {
     IReadOnlyList<AiProviderOptions> Providers { get; }
     IChatClient Create(string providerKey, string model);
+    IEmbeddingGenerator<string, Embedding<float>> CreateEmbedder(string providerKey, string model);
 }
 
 /// <summary>The only place that knows about specific LLM vendors. Everything else uses IChatClient.</summary>
@@ -43,6 +44,19 @@ public class ChatClientFactory(IConfiguration config) : IChatClientFactory
             // Credentials come from the AWS default chain (instance role in GovCloud).
             "Bedrock" => new AmazonBedrockRuntimeClient(RegionEndpoint.GetBySystemName(p.Region ?? "us-gov-west-1"))
                 .AsIChatClient(model),
+            "Ollama" => new OllamaApiClient(new Uri(p.Endpoint ?? "http://localhost:11434"), model),
+            _ => throw new InvalidOperationException($"AI provider type '{p.Type}' is not supported."),
+        };
+    }
+
+    public IEmbeddingGenerator<string, Embedding<float>> CreateEmbedder(string providerKey, string model)
+    {
+        var p = Providers.FirstOrDefault(x => string.Equals(x.Key, providerKey, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidOperationException($"AI provider '{providerKey}' is not configured.");
+        return p.Type switch
+        {
+            "Bedrock" => new AmazonBedrockRuntimeClient(RegionEndpoint.GetBySystemName(p.Region ?? "us-gov-west-1"))
+                .AsIEmbeddingGenerator(model),
             "Ollama" => new OllamaApiClient(new Uri(p.Endpoint ?? "http://localhost:11434"), model),
             _ => throw new InvalidOperationException($"AI provider type '{p.Type}' is not supported."),
         };
